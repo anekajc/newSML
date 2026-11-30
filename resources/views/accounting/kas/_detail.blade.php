@@ -165,10 +165,8 @@
                                           <th scope="col">Keterangan COA</th>
                                           <th scope="col">COA</th>
                                           <th scope="col">Keterangan COA</th>
-                                          <th scope="col">Sumber</th>
                                           <th scope="col" class="num">Jumlah</th>
                                           <th scope="col">Keterangan</th>
-                                          <th scope="col" class="num">Giro Rp</th>
                                           <th scope="col">Costing</th>
                                           <th scope="col">Sub Cost</th>
                                       </tr>
