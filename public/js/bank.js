@@ -677,11 +677,6 @@ $(document).ready(function(){
 });
 
 
-function onclickPSKB () {
-
-}
-
-
 function buttonAddPickBiayaX (id , perkiraan) {
 
   // let _token = $("#_token").val();
@@ -1122,15 +1117,10 @@ function cleanFormAddAdd () {
 
   document.getElementById("AddAddLawan").value = ''
   $('#buttonBukaTunai').hide()
-  document.getElementById("checkBoxSKB").checked = false
   document.getElementById("AddAddKeteranganLawan").value = ''
   document.getElementById("AddAddJumlah").value = '0.00'
   document.getElementById("AddAddKeterangan").value = ''
   document.getElementById("AddAddKeteranganDetail").value = ''
-
-
-
-
 
 }
 
@@ -1272,10 +1262,6 @@ function submitAddAdd () {
   let jmlrecord = tipeform == 'add' ? 0 : 1
   let notitipan = ''
   let uruttitipan = 0
-  let pSKB = 0
-  if (document.getElementById("checkBoxSKB").checked) {
-    pSKB = 1
-  }
   let perkiraanx = transaksi == 'BBK' ? lawan : kodeperkiraan
   let lawanx = transaksi == 'BBK' ? kodeperkiraan : lawan
 
@@ -1486,7 +1472,6 @@ function submitAddAdd () {
     // jmlrecord,
     // notitipan ,
     // uruttitipan,
-    // pSKB,
     // custsupp})
 
 
@@ -1560,7 +1545,6 @@ function submitAddAdd () {
             jmlrecord,
             notitipan ,
             uruttitipan,
-            pSKB,
             custsupp
           },
           success: function(res) {
@@ -1665,7 +1649,6 @@ function submitAddAdd () {
           jmlrecord,
           notitipan ,
           uruttitipan,
-          pSKB,
           custsupp
         },
         success: function(res) {
@@ -1770,7 +1753,6 @@ function submitAddAdd () {
           jmlrecord,
           notitipan ,
           uruttitipan,
-          pSKB,
           custsupp
         },
         success: function(res) {
@@ -1795,6 +1777,10 @@ function submitAddAdd () {
           if (res == 2) {
             setNewNoBukti()
             alertify.warning('Nobukti telah di refresh, silahkan submit ulang');
+          }
+
+          if (res == 3) {
+            alertify.warning('Jumlah melebihi total dokumen DPH/DPP yang dipilih');
           }
           //
           // if (res == 3 ) {
@@ -1874,7 +1860,6 @@ function submitAddAdd () {
           jmlrecord,
           notitipan ,
           uruttitipan,
-          pSKB,
           custsupp
         },
         success: function(res) {
@@ -2010,13 +1995,6 @@ function submitAddEdit () {
   let jmlrecord = tipeform == 'add' ? 0 : 1
   let notitipan = tempBarangAddEdit.notitipan
   let uruttitipan = tempBarangAddEdit.URUTTITIPAN
-  let pSKB = 0
-  if (document.getElementById("checkBoxSKB").checked) {
-    pSKB = 1
-  }
-  console.log(pSKB)
-
-
   let perkiraanx = transaksi == 'BBK' ? lawan : kodeperkiraan
   let lawanx = transaksi == 'BBK' ? kodeperkiraan : lawan
 
@@ -2075,8 +2053,7 @@ function submitAddEdit () {
     nobons,
     jmlrecord,
     notitipan ,
-    uruttitipan,
-    pSKB
+    uruttitipan
   })
 
 
@@ -2146,8 +2123,7 @@ function submitAddEdit () {
         nobons,
         jmlrecord,
         notitipan ,
-        uruttitipan,
-        pSKB
+        uruttitipan
       },
       success: function(res) {
         console.log(res ,'!')
@@ -2269,15 +2245,8 @@ function buttonAddDelete (index) {
           let jmlrecord = tipeform == 'add' ? 0 : 1
           let notitipan = tempBarangAddEdit.notitipan
           let uruttitipan = tempBarangAddEdit.URUTTITIPAN
-          let pSKB = 0
           let perkiraanx = transaksi == 'BBK' ? lawan : kodeperkiraan
           let lawanx = transaksi == 'BBK' ? kodeperkiraan : lawan
-
-
-
-
-
-
 
           console.log({
             tipeform,
@@ -2328,11 +2297,8 @@ function buttonAddDelete (index) {
             nobons,
             jmlrecord,
             notitipan ,
-            uruttitipan,
-            pSKB
+            uruttitipan
           })
-
-
 
           $.ajax({
               url: BANK_ROUTES.bankspadd,
@@ -2399,8 +2365,7 @@ function buttonAddDelete (index) {
                 nobons,
                 jmlrecord,
                 notitipan ,
-                uruttitipan,
-                pSKB
+                uruttitipan
               },
               success: function(res) {
                 console.log(res ,'!')
@@ -5588,10 +5553,8 @@ function refreshDataTable (nobukti) {
 
 
 
-                  <td>${item.TPHC}</td>
                   <td class="text-right">${item.DebetRp ?  formatAngka(parseFloat(item.DebetRp).toFixed(2)) : '0.00'}</td>
                   <td>${item.Keterangan }</td>
-                  <td class="text-right">${item.JumlahGiroRp ? formatAngka(parseFloat(item.JumlahGiroRp).toFixed(2)) : '0.00'}</td>
                   <td>${item.NamaCost ? item.NamaCost : '' }</td>
                   <td>${item.NamaSubCost ? item.NamaSubCost : ''}</td>
                   <td class="text-center">
@@ -5697,10 +5660,8 @@ function refreshDataTableDetail (nobukti) {
 
 
 
-                  <td>${item.TPHC}</td>
                   <td class="text-right">${item.DebetRp ?  formatAngka(parseFloat(item.DebetRp).toFixed(2)) : '0.00'}</td>
                   <td>${item.Keterangan }</td>
-                  <td class="text-right">${item.JumlahGiroRp ? formatAngka(parseFloat(item.JumlahGiroRp).toFixed(2)) : '0.00'}</td>
                   <td>${item.NamaCost ? item.NamaCost : '' }</td>
                   <td>${item.NamaSubCost ? item.NamaSubCost : ''}</td>
 
@@ -5771,7 +5732,7 @@ function submitOtorisasi () {
     },
     error: function (err) {
       console.log(err)
-      alertify.warning('Terjadi kesalahan silahkan refresh browser')
+      alertify.warning(err.status == 403 ? err.responseText : 'Terjadi kesalahan silahkan refresh browser')
     }
 
   })
@@ -5857,8 +5818,40 @@ function submitOtorisasi () {
 
 
 
+function buttonMintaOtorisasi (nobukti) {
+  var dlgMinta = alertify.confirm('Minta Otorisasi',
+    'Anda tidak berhak otorisasi. Kirim permintaan otorisasi Bank ' + nobukti + ' ke approver?',
+    function() {
+      $.ajax({
+        url: BANK_ROUTES.otorisasirequest,
+        type: "post",
+        data: {
+          _token: $("#_token").val(),
+          menu: 'bank',
+          nobukti
+        },
+        success: function(res) {
+          alertify.success(res.message)
+        },
+        error: function (err) {
+          console.log(err)
+          alertify.warning((err.responseJSON && err.responseJSON.message) || 'Terjadi kesalahan silahkan refresh browser')
+        }
+      })
+    },
+    function(){});
+  dlgMinta.elements.root.classList.add('ajs-app-buttons');
+}
+
 function buttonDetail (nobukti , tipe = 'detail') {
   console.log('buttonkoreksi' , nobukti )
+
+  // Tanpa hak otorisasi: tidak membuka form otorisasi, tapi kirim permintaan ke semua
+  // approver Bank (push PWA) - lihat app/Services/OtorisasiService.php.
+  if (tipe == 'otorisasi' && !Number($("#akses_isotorisasi1").val())) {
+    buttonMintaOtorisasi(nobukti)
+    return
+  }
 
 
 
@@ -5965,9 +5958,6 @@ function buttonAdd (nobukti) {
   document.getElementById("buttonAddListPerkiraan").disabled = false
   document.getElementById("input_add_transaksi").disabled = false
 
-
-
-
   document.getElementById("addTableData").innerHTML = `<td colspan=12 class="text-center">Belum ada data</td>`
   tipeform = 'add'
   // unlockFormAdd()
@@ -6054,12 +6044,6 @@ function buttonAddEditItem (i) {
 
   document.getElementById("AddAddKodeSubCosting").value = tempBarangAddEdit.KODESUBCOST ? tempBarangAddEdit.KODESUBCOST : ''
   document.getElementById("AddAddNamaSubCosting").value = tempBarangAddEdit.NamaSubCost ? tempBarangAddEdit.NamaSubCost : ''
-
-  if (Number(tempBarangAddEdit.pSKB) == 1) {
-    document.getElementById("checkBoxSKB").checked = true
-  } else {
-    document.getElementById("checkBoxSKB").checked = false
-  }
 
   bankPilihOpsi('AddAddValas', tempBarangAddEdit.Valas)
   document.getElementById("AddAddKurs").value = parseFloat(tempBarangAddEdit.Kurs).toFixed(2)
@@ -6860,7 +6844,7 @@ function buttonBatalOtorisasi (nobukti) {
           },
           error: function (err) {
             console.log(err)
-            alertify.warning('Terjadi kesalahan silahkan refresh browser')
+            alertify.warning(err.status == 403 ? err.responseText : 'Terjadi kesalahan silahkan refresh browser')
           }
 
         })
