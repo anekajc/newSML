@@ -44,7 +44,6 @@
           <div id="showTableReport" style="display:none; background-color: white; padding: 10px" class="row mt-4 rounded">
             <div class="col-12 text-right">
               <button type="button" class="btn btn-success" onclick="doExportTableToExcel('tabel')">Export to Excel</button>
-              <button type="button" class="btn btn-success" onclick="doExportTableToCsv('tabel')">Export to CSV</button>
               <button type="button" class="btn btn-secondary" onclick="doCloseTable()">Close Table</button>
             </div>
             <div class="col-12 mt-4" style="overflow:auto;">
@@ -1174,16 +1173,11 @@
 
 
 
-  // Export Excel (.xlsx) & CSV: shared logic lives in public/js/report-export.js
+  // Export Excel (.xlsx): shared logic lives in public/js/report-export.js
   function doExportTableToExcel(tableID, filename = '') {
     if (document.getElementById("showTableReport").style.display === "none") { return; }
     ReportExport.toXlsx(tableID || 'tabel', { baseName: @json($akses['xlsfilename']), customName: filename || gxls_filename });
   }
-  function doExportTableToCsv(tableID, filename = '') {
-    if (document.getElementById("showTableReport").style.display === "none") { return; }
-    ReportExport.toCsv(tableID || 'tabel', { baseName: @json($akses['xlsfilename']), customName: filename || gxls_filename });
-  }
-
 </script>
 
 

@@ -456,14 +456,17 @@
   }
 
   function toggleExport() { document.getElementById('exportDrop').classList.toggle('open'); }
-  // Excel = tabel #mainTable apa adanya (yang tampil di layar, termasuk filter pencarian) lewat
-  // doExportTableToExcel() milik masterreport2 -> ReportExport.toXlsx (public/js/report-export.js).
+  // Excel/Cetak = tabel #mainTable apa adanya (yang tampil di layar, termasuk filter pencarian):
+  // Excel lewat doExportTableToExcel() milik masterreport2, Cetak lewat ReportExport.toPrint (public/js/report-export.js).
   function doExport(fmt) {
     document.getElementById('exportDrop').classList.remove('open');
-    if (fmt === 'Print') { window.print(); return; }
     if (!document.querySelector('#tableBody tr.data-row')) {
       const msg = 'Tidak ada data untuk di-export. Klik Tampilkan terlebih dahulu.';
       if (window.alertify && typeof alertify.alert === 'function') { alertify.alert(msg); } else { alert(msg); }
+      return;
+    }
+    if (fmt === 'Print') {
+      ReportExport.toPrint('mainTable', { customName: 'Pemakaian_' + ($('#inputDate1').val() || '') + '_' + ($('#inputDate2').val() || '') });
       return;
     }
     doExportTableToExcel('mainTable');

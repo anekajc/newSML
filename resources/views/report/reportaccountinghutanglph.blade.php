@@ -75,7 +75,6 @@
           <button class="export-btn" onclick="toggleExport()"><i class="bi bi-arrow-down"></i> Export <i class="bi bi-caret-down-fill"></i></button>
           <div class="export-drop" id="exportDrop">
             <div class="export-opt" onclick="doExport('Excel')"><i class="bi bi-journals text-success"></i> Ekspor ke <span class="ext">XLSX</span></div>
-            <div class="export-opt" onclick="doExport('CSV')"><i class="bi bi-clipboard"></i> Ekspor ke <span class="ext">CSV</span></div>
             <div class="export-opt" onclick="doExport('Print')"><i class="bi bi-printer-fill text-warning"></i> Cetak Laporan</div>
           </div>
         </div>
@@ -433,7 +432,6 @@
   });
   function doExport(fmt) {
     document.getElementById('exportDrop').classList.remove('open');
-    if (fmt === 'Print') { window.print(); return; }
     exportDelimited(fmt);
   }
   function exportDelimited(fmt) {
@@ -447,7 +445,7 @@
     }));
     const rows = [header].concat(body);
     ReportExport.fromRows(rows, fmt, { customName: 'HutangLPH_' + (globalDate1 || '') + '_' + (globalDate2 || '') });
-    showToast('📄', 'Data diekspor sebagai ' + fmt);
+    if (fmt !== 'Print') showToast('📄', 'Data diekspor sebagai ' + fmt);
   }
 
   /* ── LOAD DATA (sp_ReportSaldoHutang Tipe=0; doReport mengembalikan array biasa) ── */
@@ -527,7 +525,8 @@
   function ledgerCols() {
     const base = [
       ['Tanggal', 'Tanggal', 'date', 0],
-      ['NoFaktur', 'No Bukti', 'voucher', 0],
+      ['NoFaktur', 'No Faktur', 'voucher', 0],
+      ['NoBukti', 'No Bukti', 'voucher', 0],
       ['debet1', 'Jumlah Rp', 'num', 1],
       ['kredit1', 'Bayar Rp', 'num', 1],
       ['SelisihKurs', 'Selisih Kurs', 'num', 1],
@@ -555,12 +554,13 @@
 
     // meta ringkas dari baris LPH (tidak ada bucket umur di SP Tipe=0)
     const metaDefs = [
-      ['SaldoAkhir', 'Saldo Akhir'], ['Awal', 'Saldo Awal'], ['Jumlah', 'Pembelian'],
-      ['Pelunasan', 'Pelunasan'], ['Retur', 'Retur'],
+       ['Awal', 'Saldo Awal'], ['Jumlah', 'Pembelian'],
+      ['Pelunasan', 'Pelunasan'], ['Retur', 'Retur'],['SaldoAkhir', 'Saldo Akhir'],
     ];
     document.getElementById('dpMeta').innerHTML = metaDefs.map(function (m, i) {
       const v = currencyNormalizer(pickCI(r, m[0]));
-      const big = (i === 0) ? ' style="font-size:16px"' : '';
+      const big = (i === 0) ? '' : '';
+      //const big = (i === 0) ? ' style="font-size:16px"' : ''; // untuk besarin yg pertama
       return '<div class="dp-meta-item"><span class="dp-meta-label">' + m[1] + '</span>' +
              '<span class="dp-meta-val ' + (v < 0 ? 'neg' : '') + '"' + big + '>' + format_number(v, 0) + '</span></div>';
     }).join('');

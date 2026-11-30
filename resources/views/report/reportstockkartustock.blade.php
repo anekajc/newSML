@@ -982,7 +982,13 @@
   }
 
   function toggleExport() { document.getElementById('exportDrop').classList.toggle('open'); }
-  function doExport(fmt) { if (fmt === 'Print') { window.print(); } }
+  function doExport(fmt) {
+    document.getElementById('exportDrop').classList.remove('open');
+    if (!lastRows || !lastRows.length) { alert('Tidak ada data untuk di-export.'); return; }
+    const opts = { customName: 'KartuStock_' + ($('#inputDate1').val() || '') + '_' + ($('#inputDate2').val() || '') };
+    if (fmt === 'Print') { ReportExport.toPrint('mainTable', opts); return; }
+    ReportExport.toXlsx('mainTable', opts);
+  }
   document.addEventListener('click', function (e) {
     const wrap = document.getElementById('exportWrap');
     if (wrap && !wrap.contains(e.target)) { document.getElementById('exportDrop').classList.remove('open'); }
