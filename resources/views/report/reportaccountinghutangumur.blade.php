@@ -341,15 +341,6 @@
       }
     });
 
-    // Picker (Customer/Supplier/Gudang/...) terakhir juga dipulihkan (public/js/user-filter.js,
-    // kunci 'modalPick'); disimpan bersama UserFilter.save di Terapkan.
-    UserFilter.track('modalPick', {
-      inputSuppAwal: UserFilter.input('#inputSuppAwal'),
-      inputSuppAkhir: UserFilter.input('#inputSuppAkhir')
-    });
-    if (typeof renderPickFields === 'function') { renderPickFields(); }
-    if (typeof updateFilterBadge === 'function') { updateFilterBadge(); }
-
     // Header tabel interaktif (drag/gear/hide/decimal/total). Tanpa "Tampilan": IDR/$ di sini
     // TIDAK mengubah susunan kolom (lihat setDefaultHeader), cuma nilai — mode dipilih lewat
     // select Valas di modal Filter saja.
@@ -615,12 +606,14 @@
     document.getElementById('dpSub').textContent = 'Kode: ' + (g.code || '-') + ' - ' + g.rows.length + ' nota';
 
     const metaDefs = [
-      ['Saldo', 'Saldo Akhir'], ['Saldo0', '<0'], ['Saldo30', '0 - 30'], ['Saldo60', '31 - 60'],
+      ['Saldo0', '<0'], ['Saldo30', '0 - 30'], ['Saldo60', '31 - 60'],
       ['Saldo90', '61 - 90'], ['Saldo120', '91 - 120'], ['Saldo121', '>120'],
+      ['Saldo', 'Saldo Akhir'], 
     ];
     document.getElementById('dpMeta').innerHTML = metaDefs.map(function (m, i) {
       const v = g.sums[m[0]] || 0;
-      const big = (i === 0) ? ' style="font-size:16px"' : '';
+      const big = (i === 0) ? '' : '';
+      // const big = (i === 0) ? ' style="font-size:16px"' : ''; // untuk besarin yg pertama
       return '<div class="dp-meta-item"><span class="dp-meta-label">' + m[1] + '</span>' +
              '<span class="dp-meta-val ' + (v < 0 ? 'neg' : '') + '"' + big + '>' + format_number(v, 0) + '</span></div>';
     }).join('');
@@ -1070,7 +1063,6 @@
     setPerkiraan(kode, ket);
     if ($('#modalReportMode').length) { setReportMode($('#modalReportMode').val()); }
     UserFilter.save('#modalFilter');   // ingat pilihan ini untuk user ini (semua device)
-    UserFilter.commit('modalPick');
     $('#modalFilter').modal('hide');
   }
 

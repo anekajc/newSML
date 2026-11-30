@@ -665,7 +665,7 @@ Route::get('/reportaccountinghutangumur_doKasharian', [LaporanAccountingHutangUm
 Route::get('/reportaccountinghutangumur_doInvoice', [LaporanAccountingHutangUmurController::class, 'doInvoice']);
 Route::get('/reportaccountinghutangumur_doLpb', [LaporanAccountingHutangUmurController::class, 'doLpb']);
 Route::get('/reportaccountinghutangumur_doBp', [LaporanAccountingHutangUmurController::class, 'doBp']);
-
+Route::get('/reportaccountinghutangumur_doKartu', [LaporanAccountingHutangUmurController::class, 'doKartu']);
 
 // Hutang - Outstanding Nota
 Route::get('/reportaccountinghutangoutstandingnota', [LaporanAccountingHutangOutstandingNotaController::class, 'index']);

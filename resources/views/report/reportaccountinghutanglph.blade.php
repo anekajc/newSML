@@ -525,7 +525,8 @@
   function ledgerCols() {
     const base = [
       ['Tanggal', 'Tanggal', 'date', 0],
-      ['NoFaktur', 'No Bukti', 'voucher', 0],
+      ['NoFaktur', 'No Faktur', 'voucher', 0],
+      ['NoBukti', 'No Bukti', 'voucher', 0],
       ['debet1', 'Jumlah Rp', 'num', 1],
       ['kredit1', 'Bayar Rp', 'num', 1],
       ['SelisihKurs', 'Selisih Kurs', 'num', 1],
@@ -553,12 +554,13 @@
 
     // meta ringkas dari baris LPH (tidak ada bucket umur di SP Tipe=0)
     const metaDefs = [
-      ['SaldoAkhir', 'Saldo Akhir'], ['Awal', 'Saldo Awal'], ['Jumlah', 'Pembelian'],
-      ['Pelunasan', 'Pelunasan'], ['Retur', 'Retur'],
+       ['Awal', 'Saldo Awal'], ['Jumlah', 'Pembelian'],
+      ['Pelunasan', 'Pelunasan'], ['Retur', 'Retur'],['SaldoAkhir', 'Saldo Akhir'],
     ];
     document.getElementById('dpMeta').innerHTML = metaDefs.map(function (m, i) {
       const v = currencyNormalizer(pickCI(r, m[0]));
-      const big = (i === 0) ? ' style="font-size:16px"' : '';
+      const big = (i === 0) ? '' : '';
+      //const big = (i === 0) ? ' style="font-size:16px"' : ''; // untuk besarin yg pertama
       return '<div class="dp-meta-item"><span class="dp-meta-label">' + m[1] + '</span>' +
              '<span class="dp-meta-val ' + (v < 0 ? 'neg' : '') + '"' + big + '>' + format_number(v, 0) + '</span></div>';
     }).join('');
