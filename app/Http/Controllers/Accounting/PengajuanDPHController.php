@@ -379,7 +379,7 @@ left outer join DBPERKIRAAN b on a.Perkiraan = b.Perkiraan
           $d['NoFaktur'] ,
           $d['diBayar'] ,
           NULL,
-          -1 ,
+          1 ,
           $d['Perkiraan'],
           $d['tempKL'] ,
           $d['LB'] ,
@@ -444,7 +444,7 @@ left outer join DBPERKIRAAN b on a.Perkiraan = b.Perkiraan
       $req->nofaktur, //
       $req->dibayar, //
       NULL,
-      -1 ,
+      1 ,
       $req->perkiraan, //
       $req->kl, //
       $req->lb, //
