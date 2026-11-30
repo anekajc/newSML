@@ -508,7 +508,7 @@ where b.Kode='KAS'");
   public function listDPH (Request $req) {
 
     $listData = DB::connection('SML')->select("select D.Nobukti,e.NOBUKTI NOUM,A.KODECUSTSUPP,C.NAMACUSTSUPP
-                          ,D.Valas,Sum(A.DIBAYAR)  - b.DebetRp DIBAYAR ,X.KL,SUM(LB) LB
+                          ,D.Valas,Sum(A.DIBAYAR) - IsNull(b.DebetRp, 0) DIBAYAR ,X.KL,SUM(LB) LB
                                from DBDPHDET A
                            Left Outer Join (select NODPH, CustSuppP, Sum(DebetRp) DebetRp from dbTransaksi group by NODPH, CustSuppP) B on A.NoBukti=B.NODPH and A.KodeCUstSupp=B.CustSUppP
                            Left OUter Join DBCUSTSUPP C on A.KODECUSTSUPP=C.KODECUSTSUPP

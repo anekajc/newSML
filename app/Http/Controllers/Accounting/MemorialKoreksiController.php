@@ -1108,7 +1108,7 @@ Order by a.Nobukti,a.Urut
       $req->nofaktur, //
       $req->dibayar, //
       NULL,
-      -1 ,
+      1 ,
       $req->perkiraan, //
       $req->kl, //
       $req->lb, //

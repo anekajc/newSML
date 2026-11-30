@@ -6101,7 +6101,7 @@ function buttonAddPickDPH (indexDPH , perkiraanlawan, kodelawan , keteranganlawa
   document.getElementById("AddAddLawan").value = perkiraanlawan
   document.getElementById("AddAddKodeLawan").value = kodelawan
   document.getElementById("AddAddKeteranganLawan").value = keteranganlawan
-  document.getElementById("AddAddJumlah").value = parseFloat(tempDPPDPH.DIBAYAR).toFixed(2)
+  document.getElementById("AddAddJumlah").value = (Number(tempDPPDPH.DIBAYAR) || 0).toFixed(2)
   console.log(tempDPPDPH)
 
   // $('.showhideitem').hide();

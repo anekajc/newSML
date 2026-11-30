@@ -333,7 +333,7 @@ order by a.Tanggal desc, A.NoBukti desc
           $d['NoFaktur'] ,
           $d['diBayar'] ,
           NULL,
-          -1 ,
+          1 ,
           $d['Perkiraan'],
           $d['KL'] ,
           $d['LB'] ,
@@ -413,7 +413,7 @@ order by a.Tanggal desc, A.NoBukti desc
       $req->nofaktur, //
       $req->dibayar, //
       NULL,
-      -1 ,
+      1 ,
       $req->perkiraan, //
       $req->kl, //
       $req->lb, //

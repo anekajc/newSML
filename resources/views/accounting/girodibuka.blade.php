@@ -7159,8 +7159,8 @@ function buttonAddPickDPH (nobukti, kodecust , namacust , dibayar, valas , kurs)
   document.getElementById("AddAddKodeCustomer").value = kodecust
   document.getElementById("AddAddNamaCustomer").value = namacust
   document.getElementById("AddAddValas").value = valas
-  document.getElementById("AddAddJumlah").value = parseFloat(dibayar).toFixed(2)
-  document.getElementById("AddAddJumlahGiro").value = parseFloat(dibayar).toFixed(2)
+  document.getElementById("AddAddJumlah").value = (Number(dibayar) || 0).toFixed(2)
+  document.getElementById("AddAddJumlahGiro").value = (Number(dibayar) || 0).toFixed(2)
   document.getElementById("AddAddKurs").value = parseFloat(kurs).toFixed(2)
   // document.getElementById("input_add_nobukti").value = simbol
 
