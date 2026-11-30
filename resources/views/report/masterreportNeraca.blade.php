@@ -87,15 +87,6 @@ rel="stylesheet">
                 text-transform: uppercase; 
                 transition: background-color 0.3s, box-shadow 0.3s;
                 box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);" onclick="doExportTableToExcel('tabel')">Export to Excel</button>
-              <button type="button" class="btn btn-success" style="
-                height: 30px; 
-                padding: 4px 12px; 
-                border-radius: 20px; 
-                font-size: 0.75rem; 
-                font-weight: 600; 
-                text-transform: uppercase; 
-                transition: background-color 0.3s, box-shadow 0.3s;
-                box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);" onclick="doExportTableToCsv('tabel')">Export to CSV</button>
               <button type="button" class="btn btn-danger" style="
                 height: 30px; 
                 padding: 4px 12px; 
@@ -1179,14 +1170,10 @@ function doSetRowTable(_res1, _res2, _tempcart, _groupby) {
 
 
 
-  // Export Excel (.xlsx) & CSV: shared logic lives in public/js/report-export.js
+  // Export Excel (.xlsx): shared logic lives in public/js/report-export.js
   function doExportTableToExcel(tableID) {
     ReportExport.toXlsx(tableID || 'tabel', { baseName: @json($akses['xlsfilename']), customName: gxls_filename });
   }
-  function doExportTableToCsv(tableID) {
-    ReportExport.toCsv(tableID || 'tabel', { baseName: @json($akses['xlsfilename']), customName: gxls_filename });
-  }
-
 </script>
 
 

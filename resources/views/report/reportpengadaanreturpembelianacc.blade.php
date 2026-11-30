@@ -47,8 +47,6 @@
                         <div class="export-drop" id="exportDrop">
                             <div class="export-opt" onclick="doExport('Excel')"><i class="bi bi-journals text-success"></i>
                                 Ekspor ke <span class="ext">XLSX</span></div>
-                            <div class="export-opt" onclick="doExport('CSV')"><i class="bi bi-clipboard"></i> Ekspor ke
-                                <span class="ext">CSV</span></div>
                             <div class="export-opt" onclick="doExport('Print')"><i
                                     class="bi bi-printer-fill text-warning"></i> Cetak Laporan</div>
                         </div>
@@ -241,6 +239,13 @@
         /* -- EXPORT -- */
         function toggleExport() {
             document.getElementById('exportDrop').classList.toggle('open');
+        }
+        function doExport(fmt) {
+          document.getElementById('exportDrop').classList.remove('open');
+          if (!lastRows || !lastRows.length) { alert('Tidak ada data untuk di-export.'); return; }
+          const opts = { customName: 'ReturPembelianACC_' + ($('#inputDate1').val() || '') + '_' + ($('#inputDate2').val() || '') };
+          if (fmt === 'Print') { ReportExport.toPrint('mainTable', opts); return; }
+          ReportExport.toXlsx('mainTable', opts);
         }
         document.addEventListener('click', function(e) {
             const wrap = document.getElementById('exportWrap');

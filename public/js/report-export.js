@@ -1,5 +1,5 @@
 /*!
- * report-export.js — shared Excel (.xlsx) and CSV export for the report pages
+ * report-export.js — shared Excel (.xlsx) export and Excel-like print for the report pages
  * (masterreport*.blade.php). Replaces the per-view "HTML disguised as .xls" hack.
  *
  * Source of truth is the RENDERED <table> (so custom layouts that override
@@ -11,13 +11,26 @@
  *   - colspan/rowspan become merged cells,
  *   - header row is styled, borders applied, header row frozen.
  *
- * Needs: public/js/exceljs.min.js (global ExcelJS) for .xlsx. CSV has no dependency.
+ * Print ("Cetak Laporan") is built from the SAME data as the export, not from
+ * window.print() of the page: a standalone HTML sheet (A4 landscape, thin borders, grey bold
+ * header repeated on every page, title + periode on the first page only) is written into a
+ * hidden iframe and printed from there. Wide tables are zoomed down to fit the page width.
+ * fromRows() formats numbers Indonesian style (1.234,50; negatives in brackets: (1.234,50)).
+ *
+ * Needs: public/js/exceljs.min.js (global ExcelJS) for .xlsx. Print has no dependency.
  *
  * API:
- *   ReportExport.toXlsx(tableId, { baseName, customName, sheetName })
- *   ReportExport.toCsv (tableId, { baseName, customName })
+ *   ReportExport.toXlsx (tableId, { baseName, customName, sheetName })
+ *   ReportExport.toPrint(tableId, { customName, baseName, title, periode })
+ *   ReportExport.fromRows(rows, 'Excel' | 'xlsx' | 'Print', { baseName, customName, sheetName, title, periode })
+ *     rows       — 2D array, row 0 = header (fromRows only)
  *     baseName   — file name prefix, normally $akses['xlsfilename']; "_YYYYMMDD_HHMMSS" is appended
- *     customName — if set, used as the file name as-is (replaces baseName + timestamp)
+ *     customName — if set, used as the file name as-is (replaces baseName + timestamp);
+ *                  for Print it becomes the document title (= suggested PDF file name)
+ *     title      — first line of the printed sheet (default: document.title)
+ *     periode    — second line of the printed sheet (default: auto-read from #periodBulan +
+ *                  #periodTahun, or #inputDate1 [/ #inputDate2]; omitted when empty)
+ *   Any other fromRows format -> alert 'Format export tidak dikenal'.
  */
 (function (window, document) {
   'use strict';
@@ -523,64 +536,260 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* .csv  (Excel, Indonesian locale: ';' delimiter, ',' decimal, BOM)   */
+  /* print — Excel-like sheet in a hidden iframe (no new tab)            */
+  /*                                                                     */
+  /* Both entry points (toPrint / fromRows 'Print') build the same sheet */
+  /* model { extra:[], head:[[cell]], body:[[cell]] } and hand it to     */
+  /* printSheet(). cell = { t, cs, rs, a:'left|right|center', b, bg }    */
   /* ------------------------------------------------------------------ */
 
-  function csvField(value) {
-    var s = String(value);
-    if (/[;"\r\n]/.test(s) || /^\s|\s$/.test(s)) {
-      return '"' + s.replace(/"/g, '""') + '"';
+  var PRINT_FRAME_ID = 'reportExportPrintFrame';
+  var PRINT_WIDTH_PX = 1047;      // A4 landscape (297mm) minus 2 x 10mm margin, at 96dpi
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  // Indonesian style: '.' thousands, ',' decimals, negatives in brackets without minus sign
+  function formatNumberId(v, decimals) {
+    var neg = v < 0;
+    var parts = Math.abs(v).toFixed(decimals).split('.');
+    var out = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (parts[1] ? ',' + parts[1] : '');
+    if (neg && /^[0.,]*$/.test(out)) { neg = false; }      // rounds to zero -> no brackets
+    return neg ? '(' + out + ')' : out;
+  }
+
+  // 'YYYY-MM-DD' -> 'DD-MM-YYYY' (anything else is returned untouched)
+  function dmy(v) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || '');
+    return m ? m[3] + '-' + m[2] + '-' + m[1] : (v || '');
+  }
+
+  // visible text of a <select> (selected option) or the value of any other field
+  function fieldText(el) {
+    if (!el) { return ''; }
+    if (el.tagName === 'SELECT' && el.selectedIndex >= 0 && el.options[el.selectedIndex]) {
+      var t = String(el.options[el.selectedIndex].text || '').trim();
+      if (t) { return t; }
     }
-    return s;
+    return String(el.value || '').trim();
   }
 
-  // neutralise spreadsheet formula injection in text cells (=, @, +x, -x ...)
-  function csvSafeText(text) {
-    if (/^[=+\-@\t\r]/.test(text) && !/^[+\-]?[\d.,\s]*$/.test(text)) { return "'" + text; }
-    return text;
+  function autoPeriode() {
+    var bulan = document.getElementById('periodBulan');
+    var tahun = document.getElementById('periodTahun');
+    if (bulan && tahun) {
+      var txt = (fieldText(bulan) + ' ' + fieldText(tahun)).trim();
+      return txt ? 'Periode: ' + txt : '';
+    }
+    var d1 = document.getElementById('inputDate1');
+    if (d1) {
+      var d2 = document.getElementById('inputDate2');
+      var a = dmy(String(d1.value || '').trim());
+      if (!a) { return ''; }
+      var b = d2 ? dmy(String(d2.value || '').trim()) : '';
+      return 'Periode: ' + a + (b ? ' s/d ' + b : '');
+    }
+    return '';
   }
 
-  function toCsv(tableId, opts) {
+  function printDocTitle(opts, title) {
+    var name = opts.customName || title ||
+               (opts.baseName ? opts.baseName + '_' + stamp() : '') || 'report';
+    return safeFileName(name);
+  }
+
+  function renderPrintCell(cell, tag) {
+    var cls = cell.a === 'right' ? 'r' : (cell.a === 'center' ? 'c' : '');
+    if (cell.b && tag === 'td') { cls += ' b'; }
+    var attrs = '';
+    if (cls.trim()) { attrs += ' class="' + cls.trim() + '"'; }
+    if (cell.cs > 1) { attrs += ' colspan="' + cell.cs + '"'; }
+    if (cell.rs > 1) { attrs += ' rowspan="' + cell.rs + '"'; }
+    if (cell.bg && tag === 'td') { attrs += ' style="background:' + escapeHtml(cell.bg) + '"'; }
+    return '<' + tag + attrs + '>' + escapeHtml(cell.t).replace(/\r?\n/g, '<br>') + '</' + tag + '>';
+  }
+
+  function renderPrintRows(rows, tag) {
+    return rows.map(function (row) {
+      return '<tr>' + row.map(function (cell) { return renderPrintCell(cell, tag); }).join('') + '</tr>';
+    }).join('');
+  }
+
+  var PRINT_CSS =
+    '@page { size: A4 landscape; margin: 10mm; }' +
+    '* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
+    'html, body { margin: 0; padding: 0; background: #fff; }' +
+    'body { font-family: Calibri, Arial, sans-serif; font-size: 10px; color: #000; }' +
+    '.ttl { font-size: 14px; font-weight: bold; margin: 0 0 2px; }' +
+    '.per, .ext { font-size: 10px; margin: 0 0 2px; }' +
+    '.gap { height: 6px; }' +
+    'table { width: 100%; border-collapse: collapse; }' +
+    'th, td { border: 1px solid #000; padding: 2px 4px; font-size: 9px; vertical-align: middle;' +
+    ' text-align: left; overflow-wrap: break-word; }' +
+    'th { background: #D9D9D9; font-weight: bold; text-align: center; }' +
+    'td.b { font-weight: bold; }' +
+    '.r { text-align: right; white-space: nowrap; }' +
+    '.c { text-align: center; }' +
+    'thead { display: table-header-group; }' +
+    'tr { page-break-inside: avoid; break-inside: avoid; }';
+
+  function buildPrintHtml(sheet, opts) {
+    var title = String(opts.title || document.title || '').trim();
+    var periode = String(opts.periode || autoPeriode() || '').trim();
+
+    var top = '';
+    if (title) { top += '<div class="ttl">' + escapeHtml(title) + '</div>'; }
+    if (periode) { top += '<div class="per">' + escapeHtml(periode) + '</div>'; }
+    (sheet.extra || []).forEach(function (line) {
+      var low = line.toLowerCase();
+      if (low === title.toLowerCase() || low === periode.toLowerCase()) { return; }
+      if (periode && /^periode/i.test(line)) { return; }
+      top += '<div class="ext">' + escapeHtml(line) + '</div>';
+    });
+    if (top) { top += '<div class="gap"></div>'; }
+
+    var table = '<table id="sheet">' +
+      (sheet.head.length ? '<thead>' + renderPrintRows(sheet.head, 'th') + '</thead>' : '') +
+      '<tbody>' + renderPrintRows(sheet.body, 'td') + '</tbody></table>';
+
+    return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' +
+      escapeHtml(printDocTitle(opts, title)) + '</title><style>' + PRINT_CSS + '</style></head><body>' +
+      top + '<div id="wrap">' + table + '</div></body></html>';
+  }
+
+  function removeFrame(frame) {
+    if (frame && frame.parentNode) { frame.parentNode.removeChild(frame); }
+  }
+
+  // Shrink the table (CSS zoom, Chrome/Edge) when its natural width exceeds the printable width.
+  function fitToWidth(doc) {
+    var table = doc.getElementById('sheet');
+    var wrap = doc.getElementById('wrap');
+    if (!table || !wrap) { return; }
+    var avail = wrap.clientWidth;
+    var natural = table.offsetWidth;
+    if (avail > 0 && natural > avail + 1) {
+      table.style.zoom = String(Math.max(0.25, avail / natural));
+    }
+  }
+
+  // Resolves once the print dialog has been handed over (print() blocks in Chrome/Edge).
+  function printSheet(sheet, opts) {
+    var html = buildPrintHtml(sheet, opts);
+
+    var old = document.getElementById(PRINT_FRAME_ID);
+    while (old) { removeFrame(old); old = document.getElementById(PRINT_FRAME_ID); }
+
+    return new Promise(function (resolve, reject) {
+      var frame = document.createElement('iframe');
+      frame.id = PRINT_FRAME_ID;
+      frame.setAttribute('aria-hidden', 'true');
+      frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + PRINT_WIDTH_PX +
+                            'px;height:100px;border:0;';
+
+      frame.onload = function () {
+        frame.onload = null;
+        try {
+          var win = frame.contentWindow;
+          fitToWidth(frame.contentDocument);
+
+          var cleaned = false;
+          var cleanup = function () {
+            if (cleaned) { return; }
+            cleaned = true;
+            removeFrame(frame);
+          };
+          win.addEventListener('afterprint', function () { setTimeout(cleanup, 300); });
+          setTimeout(cleanup, 60000);
+
+          win.focus();
+          win.print();
+          resolve();
+        } catch (err) {
+          removeFrame(frame);
+          reject(err);
+        }
+      };
+
+      frame.srcdoc = html;
+      document.body.appendChild(frame);
+    });
+  }
+
+  // table model (readTable) -> sheet model
+  function modelToSheet(model) {
+    var byRow = {};
+    model.cells.forEach(function (cell) { (byRow[cell.r] = byRow[cell.r] || []).push(cell); });
+
+    var sheet = { extra: [], head: [], body: [] };
+    for (var r = 0; r < model.rows.length; r++) {
+      var info = model.rows[r];
+      var cells = byRow[r];
+      if (!info || !cells || !cells.length) { continue; }
+      cells.sort(function (a, b) { return a.c - b.c; });
+
+      if (info.isTitle) {
+        var line = cells.map(function (cell) { return cell.text; })
+          .filter(function (t) { return t; }).join(' ').replace(/\s*\n\s*/g, ' ').trim();
+        if (line) { sheet.extra.push(line); }
+        continue;
+      }
+
+      var inHead = model.firstHeader >= 0 && r >= model.firstHeader && r <= model.lastHeader;
+      var out = cells.map(function (cell) {
+        return {
+          t: cell.text, cs: cell.cs, rs: cell.rs,
+          a: inHead ? 'center' : (cell.right ? 'right' : cell.align),
+          b: cell.bold,
+          bg: inHead ? null : (cell.bg ? '#' + cell.bg.slice(2) : null)
+        };
+      });
+      (inHead ? sheet.head : sheet.body).push(out);
+    }
+    return sheet;
+  }
+
+  // 2D array (row 0 = header) -> sheet model
+  function rowsToSheet(rows, colCount, decs) {
+    var sheet = { extra: [], head: [], body: [] };
+    var head = [];
+    for (var c = 0; c < colCount; c++) {
+      head.push({ t: textOf(rows[0][c]), cs: 1, rs: 1, a: 'center', b: true, bg: null });
+    }
+    sheet.head.push(head);
+
+    for (var r = 1; r < rows.length; r++) {
+      var out = [];
+      for (var c2 = 0; c2 < colCount; c2++) {
+        var v = rows[r][c2];
+        if (isNum(v)) {
+          out.push({ t: formatNumberId(v, decs[c2]), cs: 1, rs: 1, a: 'right', b: false, bg: null });
+        } else {
+          out.push({ t: textOf(v), cs: 1, rs: 1, a: 'left', b: false, bg: null });
+        }
+      }
+      sheet.body.push(out);
+    }
+    return sheet;
+  }
+
+  function toPrint(tableId, opts) {
     opts = opts || {};
 
     var table = document.getElementById(tableId);
-    if (!table || !table.rows.length) { notify('Tidak ada data untuk di-export.'); return; }
+    if (!table || !table.rows.length) { notify('Tidak ada data untuk dicetak.'); return; }
 
     withBusy(function () {
       var model = readTable(table);
-      if (!model.cells.length) { notify('Tidak ada data untuk di-export.'); return; }
-      markNumbers(model.cells);
-
-      // CSV starts at the column-header row (title / period / printed-by lines are dropped)
-      var startRow = model.firstHeader;
-      if (startRow < 0) {
-        startRow = 0;
-        for (var i = 0; i < model.cells.length; i++) {
-          var rowCells = model.cells.filter(function (cc) { return cc.r === model.cells[i].r; });
-          if (rowCells.length >= 2) { startRow = model.cells[i].r; break; }
-        }
-      }
-
-      var byRow = {};
-      model.cells.forEach(function (cell) {
-        if (cell.r < startRow) { return; }
-        (byRow[cell.r] = byRow[cell.r] || []).push(cell);
-      });
-
-      var lines = [];
-      Object.keys(byRow).map(Number).sort(function (a, b) { return a - b; }).forEach(function (r) {
-        var out = [];
-        for (var c = 0; c < model.colCount; c++) { out[c] = ''; }
-        byRow[r].forEach(function (cell) {
-          out[cell.c] = (cell.num !== null)
-            ? cell.num.toFixed(cell.decimals).replace('.', ',')
-            : csvSafeText(cell.text.replace(/\n/g, ' '));
-        });
-        lines.push(out.map(csvField).join(';'));
-      });
-
-      var blob = new Blob(['﻿', lines.join('\r\n'), '\r\n'], { type: 'text/csv;charset=utf-8' });
-      download(blob, buildFileName(opts, 'csv'));
+      var sheet = modelToSheet(model);
+      if (!sheet.body.length) { notify('Tidak ada data untuk dicetak.'); return; }
+      return printSheet(sheet, opts);
     });
   }
 
@@ -590,8 +799,8 @@
   /* For pages that build their own flat data array (instead of reading  */
   /* the on-screen table). JS numbers become real Excel numbers; strings */
   /* stay text. Same look as toXlsx: styled header, borders, frozen      */
-  /* header + filter, auto-fit widths. CSV: ';' + BOM + comma decimals.  */
-  /*   fmt: 'Excel' | 'CSV'                                              */
+  /* header + filter, auto-fit widths.                                  */
+  /*   fmt: 'Excel' | 'xlsx' | 'Print'                                   */
   /* ------------------------------------------------------------------ */
 
   function isNum(v) { return typeof v === 'number' && isFinite(v); }
@@ -624,29 +833,17 @@
 
   function fromRows(rows, fmt, opts) {
     opts = opts || {};
+    var isXlsx = (fmt === 'Excel' || fmt === 'xlsx');
+    if (!isXlsx && fmt !== 'Print') { notify('Format export tidak dikenal: ' + fmt); return; }
     if (!rows || rows.length < 2) { notify('Tidak ada data untuk di-export.'); return; }
 
     var colCount = 0;
     rows.forEach(function (row) { if (row.length > colCount) { colCount = row.length; } });
     var decs = columnDecimals(rows, colCount);
-    var isXlsx = (fmt === 'Excel' || fmt === 'xlsx');
 
     if (!isXlsx) {
       withBusy(function () {
-        var lines = rows.map(function (row, r) {
-          var out = [];
-          for (var c = 0; c < colCount; c++) {
-            var v = row[c];
-            if (r > 0 && isNum(v)) {
-              out.push(v.toFixed(decs[c]).replace('.', ','));
-            } else {
-              out.push(csvSafeText(textOf(v).replace(/\r?\n/g, ' ')));
-            }
-          }
-          return out.map(csvField).join(';');
-        });
-        var blob = new Blob(['﻿', lines.join('\r\n'), '\r\n'], { type: 'text/csv;charset=utf-8' });
-        download(blob, buildFileName(opts, 'csv'));
+        return printSheet(rowsToSheet(rows, colCount, decs), opts);
       });
       return;
     }
@@ -726,6 +923,6 @@
     });
   }
 
-  window.ReportExport = { toXlsx: toXlsx, toCsv: toCsv, fromRows: fromRows };
+  window.ReportExport = { toXlsx: toXlsx, toPrint: toPrint, fromRows: fromRows };
 
 })(window, document);

@@ -26,9 +26,8 @@
      TIDAK ada search box: filter sisi-klien akan membuat sisi Aktiva & Pasiva ter-filter berbeda
      (teks yang cocok belum tentu sama di kedua sisi), sehingga "JUMLAH ASET" bisa berhenti sama
      dengan "JUMLAH KEWAJIBAN DAN EKUITAS" padahal datanya memang seimbang — halaman lama juga
-     tidak punya search. Export: Excel (dump HTML tabel apa adanya, sama seperti sebelumnya, lewat
-     doExportTableToExcel() bawaan masterreport2) + Print. Tanpa CSV — struktur dua-panel
-     berkelompok tidak punya representasi CSV yang jujur tanpa kerja tambahan yang tidak diminta.
+     tidak punya search. Export lewat ReportExport (toXlsx/toPrint): Excel memakai
+     doExportTableToExcel() bawaan masterreport2, Print memakai ReportExport.toPrint('mainTable').
      Sumber: sp_ReportNeracaAktiva (res1) + sp_ReportNeracaPasivaWeb (res2) :divisi,:bulan,:tahun.
      Data hanya dimuat setelah klik "Tampilkan". --}}
 
@@ -264,8 +263,8 @@
     defaultTahun = parseInt(document.getElementById('periodTahun').value, 10);
   }
 
-  /* ── EXPORT (Excel = dump HTML tabel apa adanya, sama seperti sebelumnya; Print = window.print).
-     Tanpa CSV -- lihat catatan di atas file. doExportTableToExcel() disediakan oleh
+  /* ── EXPORT (lewat ReportExport: Excel = toXlsx via doExportTableToExcel; Print = toPrint).
+     Lihat catatan di atas file. doExportTableToExcel() disediakan oleh
      masterreport2.blade.php (dipakai $akses['xlsfilename'] sebagai nama file). ── */
   function toggleExport() { document.getElementById('exportDrop').classList.toggle('open'); }
   document.addEventListener('click', function (e) {
@@ -274,7 +273,7 @@
   });
   function doExport(fmt) {
     document.getElementById('exportDrop').classList.remove('open');
-    if (fmt === 'Print') { window.print(); return; }
+    if (fmt === 'Print') { ReportExport.toPrint('mainTable', {}); return; }
     doExportTableToExcel('mainTable');
     showToast('📄', 'Data diekspor sebagai Excel');
   }
