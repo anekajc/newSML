@@ -4,11 +4,11 @@
 namespace App\Http\Controllers\Accounting;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use App\Models\NewMenu;
-use App\Models\NewAksesMenu;
-use App\Models\DBFLMENU;
-use App\Models\NewPeriode;
-use App\Models\NewUsers;
+use App\Model\NewMenu;
+use App\Model\NewAksesMenu;
+use App\Model\DBFLMENU;
+use App\Model\NewPeriode;
+use App\Model\NewUsers;
 use Illuminate\Support\Facades\DB;
 
 class PengajuanDPHController extends Controller
@@ -89,7 +89,7 @@ order by C.NoBukti, A.Urut
     $menul0 = app('App\Http\Controllers\NewMenuController')->getMenuL0(5);
 
     $date1 = date('Y-m-01', mktime(0, 0, 0, $periode->bulan, 1, $periode->tahun));
-    $date2 = date('Y-m-d');
+    $date2 = date('Y-m-t', mktime(0, 0, 0, $periode->bulan, 1, $periode->tahun));
 
     $tempOutstanding1 = $this->fetchList($date1, $date2);
 
@@ -115,7 +115,7 @@ order by C.NoBukti, A.Urut
     $date2 = $req->input('date2');
     if (!$date1 || !$date2) {
         $date1 = date('Y-m-01', mktime(0, 0, 0, $periode->bulan, 1, $periode->tahun));
-        $date2 = date('Y-m-d');
+        $date2 = date('Y-m-t', mktime(0, 0, 0, $periode->bulan, 1, $periode->tahun));
     }
 
     return ["tempOutstanding" => $this->fetchList($date1, $date2)];

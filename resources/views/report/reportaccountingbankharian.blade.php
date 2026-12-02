@@ -307,7 +307,9 @@
       return (r[c[0]] == null ? '' : r[c[0]]);
     }));
     const rows = [header].concat(body);
-    ReportExport.fromRows(rows, fmt, { customName: 'BankHarian_' + (g_date1 || '') + '_' + (g_date2 || '') });
+    // Judul Excel (perusahaan, nama report, bank, periode, tanggal cetak) dibuat otomatis
+    // oleh report-export.js; di sini baris perkiraannya diberi label "Bank".
+    ReportExport.fromRows(rows, fmt, { customName: 'BankHarian_' + (g_date1 || '') + '_' + (g_date2 || ''), perkiraanLabel: 'Bank' });
     if (fmt !== 'Print') showToast('📄', 'Data diekspor sebagai ' + fmt);
   }
 

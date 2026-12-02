@@ -5,9 +5,6 @@
 @section('page-title', 'Master Karyawan')
 @section('content')
 
-
-
-
   {{-- <div class="sp-breadcrumb">
     <span>Beranda</span>
     <span class="sp-sep">›</span>
@@ -497,85 +494,8 @@ function submitEdit () {
     return;
   }
 
-  if (!HP) {
-    alertify.warning("HP harus diisi");
-    return;
-  }
-
-  if (!KodePos) {
-    alertify.warning("Kode Pos harus diisi");
-    return;
-  }
-
-  if (!Kelamin) {
-    alertify.warning("Kelamin harus diisi");
-    return;
-  }
-
-  if (!TempatLahir) {
-    alertify.warning("Tempat Lahir harus diisi");
-    return;
-  }
-
-  if (!Email) {
-    alertify.warning("Email harus diisi");
-    return;
-  }
-
-  if (!TanggalLahir) {
-    alertify.warning("Tanggal Lahir harus diisi");
-    return;
-  }
-
-  if (!Agama) {
-    alertify.warning("Agama harus diisi");
-    return;
-  }
-
-  if (!PendidikanAkhir) {
-    alertify.warning("Pendidikan Akhir harus diisi");
-    return;
-  }
-
-  if (!Tinggi) {
-    alertify.warning("Tinggi harus diisi");
-    return;
-  }
-
-  if (!Berat) {
-    alertify.warning("Berat harus diisi");
-    return;
-  }
-
-  if (!TglMasuk) {
-    alertify.warning("Tanggal Masuk harus diisi");
-    return;
-  }
-
-  if (!NPWP) {
-    alertify.warning("NPWP harus diisi");
-    return;
-  }
-
-  if (!Status) {
-    alertify.warning("Status harus diisi");
-    return;
-  }
-
-  if (!Aktif) {
-    alertify.warning("Aktif harus diisi");
-    return;
-  }
-
-  if (!Produksi) {
-    alertify.warning("Produksi harus diisi");
-    return;
-  }
-
-  if (!Penagih) {
-    alertify.warning("Penagih harus diisi");
-    return;
-  }
+  // Hanya NIK, Nama Lengkap dan Alamat yang wajib; kolom lain boleh kosong (server mengisi
+  // nilai kosong sesuai tipe kolomnya).
 
   $.ajax({
     url: "{!! url('masterdaftarkaryawanspedit') !!}",
@@ -650,19 +570,22 @@ function submitAdd () {
   let Produksi = $("#input_add_Produksi").val();
   let Penagih = $("#input_add_Penagih").val();
 
-  console.log(Status)
+  // Hanya NIK, Nama Lengkap dan Alamat yang wajib; kolom lain boleh kosong (server mengisi
+  // nilai kosong sesuai tipe kolomnya).
+  if (!Nik.trim()) {
+    alertify.warning("NIK harus diisi");
+    return;
+  }
 
-    if (!Nik) {
-      Nik = "";
-    }
+  if (!NamaLengkap.trim()) {
+    alertify.warning("Nama Lengkap harus diisi");
+    return;
+  }
 
-    if (!NamaLengkap) {
-      NamaLengkap = "";
-    }
-
-    if (!Alamat) {
-      Alamat = "";
-    }
+  if (!Alamat.trim()) {
+    alertify.warning("Alamat harus diisi");
+    return;
+  }
 
     if (!HP) {
       HP = "";

@@ -401,8 +401,13 @@
         }
 
         function applyModalFilter() {
-            globalReportMode = $("#modalReport").val();
-            DetOrRekap = Number(globalReportMode);
+            // #modalReport (Detail/Rekap) sedang di-comment-out di markup modal. Tanpa guard ini
+            // .val() = undefined -> Number(undefined) = NaN -> server menerima inputDetOrRekap=NaN
+            // dan $res tidak pernah terisi. Kalau dropdown-nya tidak ada, pertahankan mode sekarang.
+            if ($("#modalReport").length) {
+                globalReportMode = $("#modalReport").val();
+                DetOrRekap = Number(globalReportMode);
+            }
             globalPPN = $("#modalPPN").val();
             globalPjasa = $("#modalPjasa").val();
             globalTipebayar = $("#modalTipe").val();
@@ -416,6 +421,7 @@
         function toggleExport() {
             document.getElementById('exportDrop').classList.toggle('open');
         }
+        // Export lewat public/js/report-export.js dari tabel laporan yang sedang tampil (#mainTable).
         function doExport(fmt) {
           document.getElementById('exportDrop').classList.remove('open');
           if (!lastRows || !lastRows.length) { alert('Tidak ada data untuk di-export.'); return; }

@@ -5,8 +5,6 @@
 @section('page-title', 'Master Hutang')
 @section('content')
 
-
-
   {{-- <div class="sp-breadcrumb">
     <span>Beranda</span>
     <span class="sp-sep">›</span>
@@ -25,7 +23,6 @@
 <div id="contentContainer" class="container-fluid po-list-page">
 
   <input type="hidden" name="_token" id="_token" value="{!! csrf_token() !!}" />
-
 
   {{-- Filter perkiraan (mis. Hutang Usaha / Piutang Usaha) ada di dalam tombol Filter toolbar,
        seperti modal filter purchasing/purchaseOrder. Id & nilai option sama seperti sebelumnya. --}}
@@ -375,6 +372,7 @@ function submitEdit () {
   let kurs = $("#input_edit_kurs").val().replace(/,/g, '');
   let kredit = $("#input_edit_kredit").val().replace(/,/g, '');
   let kreditRp = $("#input_edit_kreditRp").val().replace(/,/g, '');
+  if (kreditRp === '') kreditRp = String(toNum(kredit) * toNum(kurs));
   let noPo = $("#input_edit_noPO").val();
 
   $.ajax({
@@ -423,6 +421,8 @@ function submitAdd () {
   let debetRp = $("#input_add_debetRp").val();
   let kredit = $("#input_add_kredit").val().replace(/,/g, '');
   let kreditRp = $("#input_add_kreditRp").val().replace(/,/g, '');
+  // Jaring pengaman: kalau Kredit(Rp) belum terhitung, hitung di sini (Kredit x Kurs).
+  if (kreditRp === '') kreditRp = String(toNum(kredit) * toNum(kurs));
   let noPo = $("#input_add_noPO").val();
 
   if (!noFaktur) {
@@ -574,34 +574,30 @@ function populateValasDropdown(data) {
     const inputKreditRp = document.getElementById('input_add_kreditRp');
     const inputKurs = document.getElementById('input_add_kurs');
 
-    // Add event listener to the Kredit input field
-    inputKredit.addEventListener('input', function() {
-        // Get the values from the input fields
+    // Hitung Kredit(Rp) = Kredit x Kurs. autoNumeric 1.9 memformat angka lewat keypress + preventDefault
+    // lalu mengisi nilai lewat kode, sehingga event 'input' TIDAK menyala saat mengetik -- karena itu
+    // keyup/change/blur ikut dipasang (kalau tidak, Kredit(Rp) kosong dan simpan gagal "NULL Kredit").
+    function hitungKreditRpAdd() {
         const kredit = toNum(inputKredit.value);
         const kurs = toNum(inputKurs.value);
-
-        // Calculate the Kredit(Rp)
-        const kreditRp = kredit * kurs;
-
-        // Update the value of the Kredit(Rp) input field
-        setNum(inputKreditRp.id, kreditRp); // Assuming you want to display two decimal places
+        setNum(inputKreditRp.id, kredit * kurs);
+    }
+    ['input', 'keyup', 'change', 'blur'].forEach(function (ev) {
+        inputKredit.addEventListener(ev, hitungKreditRpAdd);
     });
 
     const inputKreditEdit = document.getElementById('input_edit_kredit');
     const inputKreditRpEdit = document.getElementById('input_edit_kreditRp');
     const inputKursEdit = document.getElementById('input_edit_kurs');
 
-    // Add event listener to the Kredit input field
-    inputKreditEdit.addEventListener('input', function() {
-        // Get the values from the input fields
+    // Sama seperti form Tambah: 'input' saja tidak menyala saat mengetik di kolom autoNumeric.
+    function hitungKreditRpEdit() {
         const kreditEdit = toNum(inputKreditEdit.value);
         const kursEdit = toNum(inputKursEdit.value);
-
-        // Calculate the Kredit(Rp)
-        const kreditRpEdit = kreditEdit * kursEdit;
-
-        // Update the value of the Kredit(Rp) input field
-        setNum(inputKreditRpEdit.id, kreditRpEdit); // Assuming you want to display two decimal places
+        setNum(inputKreditRpEdit.id, kreditEdit * kursEdit);
+    }
+    ['input', 'keyup', 'change', 'blur'].forEach(function (ev) {
+        inputKreditEdit.addEventListener(ev, hitungKreditRpEdit);
     });
 
 function formatAngka (angkaString) {

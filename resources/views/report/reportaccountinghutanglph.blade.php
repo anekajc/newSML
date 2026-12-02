@@ -444,6 +444,20 @@
       return (v == null ? '' : v);
     }));
     const rows = [header].concat(body);
+
+    // GRAND TOTAL — sama seperti render(): kolom angka ber-total (item[4]=1), ikut toggle
+    // Grand Total (gsum_isgrandtotal). Label di kolom pertama yang bukan kolom total.
+    const totalKeys = cols.filter(c => (c[3] === 'float' || c[3] === 'int') && c[4] === 1).map(c => c[0]);
+    if (totalKeys.length && gsum_isgrandtotal === 1 && body.length) {
+      const labelIdx = cols.findIndex(c => totalKeys.indexOf(c[0]) === -1);
+      rows.push(cols.map(function (c, i) {
+        if (totalKeys.indexOf(c[0]) !== -1) {
+          return (lastRows || []).reduce((s, r) => s + currencyNormalizer(pickCI(r, c[0])), 0);
+        }
+        return (i === labelIdx) ? 'GRAND TOTAL' : '';
+      }));
+    }
+
     ReportExport.fromRows(rows, fmt, { customName: 'HutangLPH_' + (globalDate1 || '') + '_' + (globalDate2 || '') });
     if (fmt !== 'Print') showToast('📄', 'Data diekspor sebagai ' + fmt);
   }

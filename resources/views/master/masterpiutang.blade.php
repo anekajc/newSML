@@ -420,6 +420,7 @@ function submitEdit () {
   let kurs = $("#input_edit_kurs").val().replace(/,/g, '');
   let jumlah = $("#input_edit_jumlah").val().replace(/,/g, '');
   let jumlahRp = $("#input_edit_jumlahRp").val().replace(/,/g, '');
+  if (jumlahRp === '') jumlahRp = String(toNum(jumlah) * toNum(kurs));
   let noPo = $("#input_edit_noPO").val();
   let lokasiPenerima = $("#input_edit_lokasiPenerima").val();
   let namaLokasi = $("#input_edit_namaLokasi").val();
@@ -470,6 +471,8 @@ function submitAdd () {
   let kurs = $("#input_add_kurs").val().replace(/,/g, '');
   let jumlah = $("#input_add_jumlah").val().replace(/,/g, '');
   let jumlahRp = $("#input_add_jumlahRp").val().replace(/,/g, '');
+  // Jaring pengaman: kalau Jumlah(Rp) belum terhitung, hitung di sini (Jumlah x Kurs).
+  if (jumlahRp === '') jumlahRp = String(toNum(jumlah) * toNum(kurs));
   let kredit = $("#input_add_kredit").val();
   let kreditRp = $("#input_add_kreditRp").val();
   let noPo = $("#input_add_noPO").val();
@@ -613,34 +616,30 @@ const inputKredit = document.getElementById('input_add_jumlah');
 const inputKreditRp = document.getElementById('input_add_jumlahRp');
 const inputKurs = document.getElementById('input_add_kurs');
 
-// Add event listener to the Kredit input field
-inputKredit.addEventListener('input', function() {
-    // Get the values from the input fields
+// Hitung Jumlah(Rp) = Jumlah x Kurs. autoNumeric 1.9 memformat angka lewat keypress + preventDefault
+// lalu mengisi nilai lewat kode, sehingga event 'input' TIDAK menyala saat mengetik -- karena itu
+// keyup/change/blur ikut dipasang (kalau tidak, Jumlah(Rp) kosong dan simpan gagal "NULL Debet").
+function hitungJumlahRpAdd() {
     const kredit = toNum(inputKredit.value);
     const kurs = toNum(inputKurs.value);
-
-    // Calculate the Kredit(Rp)
-    const kreditRp = kredit * kurs;
-
-    // Update the value of the Kredit(Rp) input field
-    setNum(inputKreditRp.id, kreditRp); // Assuming you want to display two decimal places
+    setNum(inputKreditRp.id, kredit * kurs);
+}
+['input', 'keyup', 'change', 'blur'].forEach(function (ev) {
+    inputKredit.addEventListener(ev, hitungJumlahRpAdd);
 });
 
 const inputKreditEdit = document.getElementById('input_edit_jumlah');
 const inputKreditRpEdit = document.getElementById('input_edit_jumlahRp');
 const inputKursEdit = document.getElementById('input_edit_kurs');
 
-// Add event listener to the Kredit input field
-inputKreditEdit.addEventListener('input', function() {
-    // Get the values from the input fields
+// Sama seperti form Tambah: 'input' saja tidak menyala saat mengetik di kolom autoNumeric.
+function hitungJumlahRpEdit() {
     const kreditEdit = toNum(inputKreditEdit.value);
     const kursEdit = toNum(inputKursEdit.value);
-
-    // Calculate the Kredit(Rp)
-    const kreditRpEdit = kreditEdit * kursEdit;
-
-    // Update the value of the Kredit(Rp) input field
-    setNum(inputKreditRpEdit.id, kreditRpEdit); // Assuming you want to display two decimal places
+    setNum(inputKreditRpEdit.id, kreditEdit * kursEdit);
+}
+['input', 'keyup', 'change', 'blur'].forEach(function (ev) {
+    inputKreditEdit.addEventListener(ev, hitungJumlahRpEdit);
 });
 
 // Separator ribuan pada input angka (.format-number) - pola accounting/pengajuandpp.blade.php:

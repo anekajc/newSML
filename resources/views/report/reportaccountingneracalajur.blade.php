@@ -729,12 +729,36 @@
     function exportDelimited(fmt) {
       const cols = visibleColsWithLabels();
       const rows = [cols.map(c => c.label)];
+
+      // Kolom yang ditotal = sama seperti render(): numerik & item[4]===1.
+      const isTotal = c => (c.col[3] === 'float' || c.col[3] === 'int') && Number(c.col[4]) === 1;
+      // Label ditaruh di kolom pertama yang bukan kolom total (sama seperti totalRow() di layar).
+      const labelIdx = cols.findIndex(c => !isTotal(c));
+      const totalLine = (label, sums) => cols.map((c, i) =>
+        isTotal(c) ? (sums[c.col[0]] || 0) : (i === labelIdx ? label : ''));
+
+      const grand = {};
+      cols.forEach(c => { if (isTotal(c)) grand[c.col[0]] = 0; });
+
       accountGroups.forEach(g => {
         if (typeFilter !== 'all' && typeFilter !== g.key) return;
+        if (!g.accounts.length) return;
+        const sub = {};
+        cols.forEach(c => { if (isTotal(c)) sub[c.col[0]] = 0; });
         g.accounts.forEach(a => {
           rows.push(cols.map(c => acctVal(a, c.col[0])));
+          cols.forEach(c => { if (isTotal(c)) sub[c.col[0]] += (acctVal(a, c.col[0]) || 0); });
         });
+        rows.push(totalLine('Subtotal ' + g.label, sub));
       });
+
+      // Total keseluruhan hanya pada tampilan "Semua" (sama seperti di layar).
+      if (typeFilter === 'all') {
+        accountGroups.forEach(g => g.accounts.forEach(a => cols.forEach(c => {
+          if (isTotal(c)) grand[c.col[0]] += (acctVal(a, c.col[0]) || 0);
+        })));
+        rows.push(totalLine('TOTAL KESELURUHAN', grand));
+      }
       ReportExport.fromRows(rows, fmt, { customName: 'NeracaLajur_' + currentPeriod.replace('/', '-') });
       if (fmt !== 'Print') showToast('📄', 'Data diekspor sebagai ' + fmt);
     }

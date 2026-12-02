@@ -235,6 +235,14 @@ rel="stylesheet">
 @yield('jsreport')
 <script src="{{ asset('js/exceljs.min.js') }}?v={{ filemtime(public_path('js/exceljs.min.js')) }}"></script>
 <script src="{{ asset('js/report-export.js') }}?v={{ filemtime(public_path('js/report-export.js')) }}"></script>
+<script>
+  // Dipakai report-export.js untuk judul & footer export Excel (perusahaan, nama report, user).
+  window.ReportExportInfo = {
+    perusahaan: @json($akses['program'] ?? ''),
+    namaReport: @json($akses['namamenu'] ?? ''),
+    user:       @json($akses['user'] ?? '')
+  };
+</script>
 <script type="text/javascript">
 
   // var gsum_debet = 0;

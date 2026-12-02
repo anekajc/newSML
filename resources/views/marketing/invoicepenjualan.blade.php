@@ -2659,6 +2659,10 @@
             Invoice Penjualan Adaro
           </button>
 
+          <button class="btn btn-primary w-100 mb-2" onclick="choosePrint('design3kwitansi')">
+            Invoice + Kwitansi
+          </button>
+
           <button class="btn btn-primary w-100 mb-2" onclick="choosePrint('design3')">
             Invoice
           </button>
@@ -2695,6 +2699,10 @@
       <div class="modal-body">
         <button class="btn btn-primary w-100 mb-2" onclick="submitPrintAll('default')" hidden>
           Invoice Penjualan Adaro
+        </button>
+
+        <button class="btn btn-primary w-100 mb-2" onclick="submitPrint3All('kwitansi')">
+          Invoice + Kwitansi
         </button>
 
         <button class="btn btn-primary w-100 mb-2" onclick="submitPrint3All('default')">
@@ -3632,6 +3640,9 @@ function choosePrint (type) {
   }
   else if (type === 'design3') {
     submitPrint3(selectedNoBukti)
+  }
+  else if (type === 'design3kwitansi') {
+    submitPrint3(selectedNoBukti, true)   // Invoice + Kwitansi
   }
   else if (type === 'jbg') {
     submitPrintJBG(selectedNoBukti)
@@ -4894,8 +4905,11 @@ function loadAll (opsi) {
 }
 
 
-function submitPrint3All () {
+function submitPrint3All (mode) {
   console.log("submitPrint3All")
+  // 'kwitansi' = tombol "Invoice + Kwitansi": tiap invoice diikuti halaman kwitansinya.
+  // Tombol "Invoice" biasa memanggil dengan 'default' -> invoice saja (seperti semula).
+  const withKwitansi = (mode === 'kwitansi')
   // for (var i = 0; i < 30; i++) {
   //   dataPrint.push(dataPrint[0])
   // }
@@ -5645,7 +5659,11 @@ function submitPrint3All () {
       tempPrintStr += `</div>`
       tempPrintStr += `</div>`
     })
+
+    // setelah halaman-halaman invoice ini: halaman kwitansinya (hanya "Invoice + Kwitansi")
+    if (withKwitansi) { tempPrintStr += buildHalamanKwitansiCetak3(dataPrint[0]) }
   })
+  if (withKwitansi) { tempPrintStr += cssHalamanKwitansiCetak3() }
   tempPrintStr +=  `</body></html>`
   w=window.open(' ')
   w.document.write(tempPrintStr)
@@ -7110,7 +7128,8 @@ function submitPrintAll (nobukti) {
 }
 
 
-  function submitPrint3 (nobukti) {
+  // withKwitansi = true dari tombol "Invoice + Kwitansi"; tombol "Invoice" -> invoice saja.
+  function submitPrint3 (nobukti, withKwitansi = false) {
     let _token = $('#_token').val()
     $.ajax({
       url: "{!! url('invoicepenjualandetailCetak3') !!}",
@@ -7842,6 +7861,12 @@ function submitPrintAll (nobukti) {
       tempPrintStr += `</div>`
     })
 
+    // halaman terakhir: kwitansi (hanya "Invoice + Kwitansi")
+    if (withKwitansi) {
+      tempPrintStr += cssHalamanKwitansiCetak3()
+      tempPrintStr += buildHalamanKwitansiCetak3(dataPrint[0])
+    }
+
     tempPrintStr += `</body></html>`
 
     w=window.open(' ')
@@ -7896,6 +7921,77 @@ function submitPrintAll (nobukti) {
     // yyyy-mm-dd / yyyy/mm/dd -> dd/mm/yyyy, kalau sudah dd/mm/yyyy biarkan apa adanya
     if (parts[0].length === 4) return parts[2] + '/' + parts[1] + '/' + parts[0];
     return parts[0] + '/' + parts[1] + '/' + parts[2];
+  }
+
+  // Halaman kwitansi yang ikut tercetak di akhir cetak 'Invoice' (submitPrint3 & submitPrint3All).
+  // Isi sama dengan submitPrintKwitansi, ukuran halaman mengikuti invoice (.body-main-prints 21cm x 13,5cm).
+  function cssHalamanKwitansiCetak3 () {
+    return `<style type="text/css">
+      .kw3-page { display: flex; justify-content: center; align-items: flex-start; padding: 40px 10px 10px 10px; font-family: sans-serif; font-size: 12px; }
+      .kw3-page * { box-sizing: border-box; margin: 0; padding: 0; }
+      .kw3-title { text-align: center; font-size: 22px; font-weight: bold; text-decoration: underline; margin-bottom: 30px; letter-spacing: 2px; }
+      .kw3-row { display: flex; align-items: flex-start; margin-bottom: 18px; }
+      .kw3-label { width: 200px; font-weight: bold; font-size: 15px; flex-shrink: 0; text-align: left; }
+      .kw3-colon { width: 20px; font-weight: bold; font-size: 15px; flex-shrink: 0; text-align: center; }
+      .kw3-value { flex: 1; font-weight: bold; font-size: 15px; }
+      .kw3-terbilang { flex: 1; font-weight: bold; font-size: 15px; font-style: italic; background: #e8e8e8; padding: 4px 0 4px 0; }
+      .kw3-invoice { flex: 1; display: flex; font-size: 15px; gap: 10px; font-weight: bold; }
+      .kw3-date { text-align: right; font-weight: bold; margin-top: 30px; margin-bottom: 15px; font-size: 15px; }
+      .kw3-amount-box { display: flex; justify-content: space-between; align-items: center; border: 1.5px solid #333; padding: 8px 20px; width: 250px; font-weight: bold; font-size: 15px; margin-bottom: 20px; font-style: italic; }
+      .kw3-amount-box .kw3-rp { margin-right: 30px; }
+      .kw3-amount-box .kw3-amount { flex: 1; text-align: right; }
+      .kw3-footer { display: flex; justify-content: flex-end; margin-top: -40px; }
+      .kw3-sign { text-align: center; font-weight: bold; font-size: 15px; min-width: 150px; }
+    </style>`
+  }
+
+  function buildHalamanKwitansiCetak3 (data) {
+    let tanggalKw = formatTanggalKwitansi(data.Tanggal)
+    let totalKw = Number(data.NNetRp || 0)
+      .toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
+
+    return `<div class="body-main-prints" style="break-inside: avoid; margin-left: 7px; padding-top:7px">
+      <div class="kw3-page">
+        <div class="kw3-wrapper">
+          <div class="kw3-title">KWITANSI</div>
+
+          <div class="kw3-row">
+            <div class="kw3-label">Telah Terima Dari</div>
+            <div class="kw3-colon">:</div>
+            <div class="kw3-value">${data.NamaCustSupp ?? '-'}</div>
+          </div>
+
+          <div class="kw3-row">
+            <div class="kw3-label">Terbilang Uang Sebesar</div>
+            <div class="kw3-colon">:</div>
+            <div class="kw3-terbilang">${data.TerBIlang ?? '-'} Rupiah</div>
+          </div>
+
+          <div class="kw3-row">
+            <div class="kw3-label">Untuk Pembayaran</div>
+            <div class="kw3-colon">:</div>
+            <div class="kw3-invoice">
+              <span>Invoice nomor</span>
+              <span>${data.NoBukti ?? '-'}</span>
+            </div>
+          </div>
+
+          <div class="kw3-date">Samarinda, ${tanggalKw}</div>
+
+          <div class="kw3-amount-box">
+            <span class="kw3-rp">Rp.</span>
+            <span class="kw3-amount">${totalKw}</span>
+          </div>
+
+          <div class="kw3-footer">
+            <div class="kw3-sign">
+              <div style="height: 100px;"></div>
+              <div>${data.namattd ?? '-'}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`
   }
 
   function submitPrintKwitansi (nobukti) {

@@ -22,8 +22,12 @@
  * API:
  *   ReportExport.toXlsx (tableId, { baseName, customName, sheetName })
  *   ReportExport.toPrint(tableId, { customName, baseName, title, periode })
- *   ReportExport.fromRows(rows, 'Excel' | 'xlsx' | 'Print', { baseName, customName, sheetName, title, periode })
+ *   ReportExport.fromRows(rows, 'Excel' | 'xlsx' | 'Print', { baseName, customName, sheetName, title, periode, titleLines })
  *     rows       — 2D array, row 0 = header (fromRows only)
+ *   .xlsx (toXlsx & fromRows) always gets title rows above the table + a "Tanggal Cetak ...
+ *   Dicetak oleh : ..." footer below it — see buildTitleLines(). Extra opts:
+ *     titleLines     — replace the automatic title rows; perkiraanLabel — e.g. 'Bank';
+ *     periode        — periode text override; noTitle — true = no title/footer.
  *     baseName   — file name prefix, normally $akses['xlsfilename']; "_YYYYMMDD_HHMMSS" is appended
  *     customName — if set, used as the file name as-is (replaces baseName + timestamp);
  *                  for Print it becomes the document title (= suggested PDF file name)
@@ -434,6 +438,143 @@
     return (n || 'Report').slice(0, 31);
   }
 
+  /* ------------------------------------------------------------------ */
+  /* judul & footer Excel (semua report)                                 */
+  /*                                                                     */
+  /*   CV. ...   NAMA REPORT              <- perusahaan + nama menu       */
+  /*   Perkiraan : 113100 (Piutang Usaha) <- hanya bila ada #modalPerkiraan */
+  /*   Periode : 01/09/2026 s/d 30/09/2026                                */
+  /*   [header kolom] [data ...]                                          */
+  /*   Tanggal Cetak 17-11-2026 15.43.16 Dicetak oleh : USER              */
+  /*                                                                     */
+  /* Data perusahaan/nama menu/user dari window.ReportExportInfo (diisi   */
+  /* layout masterreport*). opts yang bisa dipakai halaman:              */
+  /*   titleLines     — ganti seluruh baris judul otomatis               */
+  /*   perkiraanLabel — label baris perkiraan (mis. 'Bank')              */
+  /*   periode        — teks periode (tanpa "Periode :")                 */
+  /*   noTitle        — true = tanpa judul & footer                      */
+  /* ------------------------------------------------------------------ */
+
+  function exportInfo() { return window.ReportExportInfo || {}; }
+
+  function slashDate(v) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || '');
+    return m ? m[3] + '/' + m[2] + '/' + m[1] : (v || '');
+  }
+
+  // input yang disembunyikan (display:none pada dirinya / induknya) tidak dihitung
+  function visibleField(id) {
+    var el = document.getElementById(id);
+    if (!el) { return null; }
+    var cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+    if (el.offsetParent === null && !(cs && cs.position === 'fixed')) { return null; }
+    return el;
+  }
+
+  function reportName(opts) {
+    var n = String(exportInfo().namaReport || '').trim();
+    // nama menu belum terdaftar -> AksesTrait mengirim href mentah (mis. "reportxxx")
+    if (!n || /^(report|laporan)[a-z0-9_]*$/i.test(n)) {
+      var pt = document.querySelector('.page-title');
+      n = (opts.title || (pt && pt.textContent) || n || '').trim();
+    }
+    return n.toUpperCase();
+  }
+
+  function excelPeriode(opts) {
+    if (opts.periode) { return String(opts.periode).replace(/^periode\s*:?\s*/i, ''); }
+    var bulan = document.getElementById('periodBulan');
+    var tahun = document.getElementById('periodTahun');
+    if (bulan && tahun) { return (fieldText(bulan) + ' ' + fieldText(tahun)).trim(); }
+    var d1 = visibleField('inputDate1'), d2 = visibleField('inputDate2');
+    var a = d1 ? slashDate(String(d1.value || '').trim()) : '';
+    var b = d2 ? slashDate(String(d2.value || '').trim()) : '';
+    if (a && b) { return a + ' s/d ' + b; }
+    return a || b;
+  }
+
+  // "113100 - Piutang Usaha" -> "113100 (Piutang Usaha)"
+  function perkiraanText() {
+    var sel = document.getElementById('modalPerkiraan');
+    if (!sel || sel.selectedIndex < 0 || !sel.options[sel.selectedIndex]) { return ''; }
+    var opt = sel.options[sel.selectedIndex];
+    var t = String(opt.text || '').trim();
+    var v = String(opt.value || '').trim();
+    if (v && t.indexOf(v + ' - ') === 0) {
+      var ket = t.slice(v.length + 3).trim();
+      return ket ? v + ' (' + ket + ')' : v;
+    }
+    return t;
+  }
+
+  function buildTitleLines(opts, legacy) {
+    if (opts.titleLines) { return opts.titleLines.filter(function (t) { return t !== null && t !== undefined && String(t) !== ''; }); }
+    legacy = legacy || {};
+    var lines = [];
+    var head = ((exportInfo().perusahaan || '').trim() + '   ' + reportName(opts)).trim();
+    if (head) { lines.push(head); }
+    var perk = perkiraanText();
+    if (perk) { lines.push((opts.perkiraanLabel || 'Perkiraan') + ' : ' + perk); }
+    var per = legacy.periode || excelPeriode(opts);
+    if (per) { lines.push('Periode : ' + per); }
+    (legacy.extra || []).forEach(function (t) { lines.push(t); });
+    return lines;
+  }
+
+  function footerLine() {
+    var d = new Date();
+    var tgl = pad2(d.getDate()) + '-' + pad2(d.getMonth() + 1) + '-' + d.getFullYear() + ' ' +
+              pad2(d.getHours()) + '.' + pad2(d.getMinutes()) + '.' + pad2(d.getSeconds());
+    var user = String(exportInfo().user || '').trim();
+    return 'Tanggal Cetak ' + tgl + (user ? ' Dicetak oleh : ' + user : '');
+  }
+
+  // Tanpa border/merge: teks meluber ke sel kosong di kanannya. Baris pertama sedikit lebih besar.
+  function writeTitleLines(ws, titles) {
+    titles.forEach(function (t, i) {
+      var tc = ws.getCell(i + 1, 1);
+      tc.value = String(t);
+      tc.font = (i === 0) ? { name: 'Calibri', size: 12, bold: true } : FONT_BOLD;
+      tc.alignment = { horizontal: 'left', vertical: 'middle' };
+    });
+  }
+
+  function writeFooterLine(ws, rowNo) {
+    var fc = ws.getCell(rowNo, 1);
+    fc.value = footerLine();
+    fc.font = FONT_PLAIN;
+    fc.alignment = { horizontal: 'left', vertical: 'middle' };
+  }
+
+  // Layout lama (doSetRowHeader) menaruh perusahaan+judul, PERIODE, "Dicetak Oleh" sebagai
+  // baris judul DI DALAM tabel. Untuk Excel baris itu dibuang (tabel di layar tidak berubah)
+  // dan diganti format baru; teks PERIODE & baris info lain dipakai ulang.
+  function stripLegacyTitleRows(model) {
+    var legacy = { periode: '', extra: [] };
+    var cut = model.firstHeader;
+    if (!(cut > 0)) { return legacy; }
+    var perusahaan = String(exportInfo().perusahaan || '').trim().toUpperCase();
+
+    for (var t = 0; t < cut; t++) {
+      var txt = model.cells.filter(function (c) { return c.r === t; })
+                           .map(function (c) { return c.text; }).join(' ')
+                           .replace(/\s+/g, ' ').trim();
+      if (!txt) { continue; }
+      if (/dicetak\s+oleh/i.test(txt)) { continue; }
+      var pm = /^periode\s*:?\s*(.*)$/i.exec(txt);
+      if (pm) { legacy.periode = pm[1].trim(); continue; }
+      if (perusahaan ? txt.toUpperCase().indexOf(perusahaan) !== -1 : t === 0) { continue; }
+      legacy.extra.push(txt);
+    }
+
+    model.cells = model.cells.filter(function (c) { return c.r >= cut; });
+    model.cells.forEach(function (c) { c.r -= cut; });
+    model.rows = model.rows.slice(cut);
+    model.firstHeader -= cut;
+    if (model.lastHeader >= 0) { model.lastHeader -= cut; }
+    return legacy;
+  }
+
   function toXlsx(tableId, opts) {
     opts = opts || {};
 
@@ -448,6 +589,9 @@
     withBusy(function () {
       var model = readTable(table);
       if (!model.cells.length) { notify('Tidak ada data untuk di-export.'); return; }
+      var legacy = opts.noTitle ? null : stripLegacyTitleRows(model);
+      var titles = opts.noTitle ? [] : buildTitleLines(opts, legacy);
+      var off = titles.length;   // semua baris tabel bergeser turun sebanyak baris judul
       markNumbers(model.cells);
       var widths = computeWidths(model);
 
@@ -469,10 +613,14 @@
       }
 
       var titleRowLines = {};
+      var lastRow = 0;   // baris tabel terakhir (0-based, sebelum offset judul)
+
+      writeTitleLines(ws, titles);
 
       model.cells.forEach(function (cell) {
         var info = model.rows[cell.r];
-        var x = ws.getCell(cell.r + 1, cell.c + 1);
+        var x = ws.getCell(cell.r + 1 + off, cell.c + 1);
+        if (cell.r + cell.rs > lastRow) { lastRow = cell.r + cell.rs; }
 
         if (cell.num !== null) {
           x.value = cell.num;
@@ -503,12 +651,12 @@
       // merges (colspan / rowspan) — applied after values so the master cell keeps its value
       model.cells.forEach(function (cell) {
         if (cell.cs > 1 || cell.rs > 1) {
-          ws.mergeCells(cell.r + 1, cell.c + 1, cell.r + cell.rs, cell.c + cell.cs);
+          ws.mergeCells(cell.r + 1 + off, cell.c + 1, cell.r + cell.rs + off, cell.c + cell.cs);
           if (!model.rows[cell.r].isTitle) {
             // keep borders on the whole merged block
             for (var rr = 0; rr < cell.rs; rr++) {
               for (var cc = 0; cc < cell.cs; cc++) {
-                ws.getCell(cell.r + 1 + rr, cell.c + 1 + cc).border = BORDER;
+                ws.getCell(cell.r + 1 + rr + off, cell.c + 1 + cc).border = BORDER;
               }
             }
           }
@@ -517,12 +665,15 @@
 
       // merged title cells do not auto-grow their row, so set the height explicitly
       Object.keys(titleRowLines).forEach(function (r) {
-        ws.getRow(parseInt(r, 10) + 1).height = 15 * titleRowLines[r];
+        ws.getRow(parseInt(r, 10) + 1 + off).height = 15 * titleRowLines[r];
       });
 
       if (model.lastHeader >= 0) {
-        ws.views = [{ state: 'frozen', ySplit: model.lastHeader + 1 }];
+        ws.views = [{ state: 'frozen', ySplit: model.lastHeader + 1 + off }];
       }
+
+      // footer "Tanggal Cetak ... Dicetak oleh : ..." tepat di bawah baris tabel terakhir
+      if (!opts.noTitle) { writeFooterLine(ws, lastRow + off + 1); }
 
       ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
 
@@ -885,10 +1036,16 @@
       var ALIGN_WRAP  = { horizontal: 'left',   vertical: 'middle', wrapText: true };
       var fmts = decs.map(numFmt);
 
+      // Judul (perusahaan + nama report, perkiraan/bank, periode) di atas header kolom --
+      // lihat buildTitleLines(). Footer "Tanggal Cetak ..." ditulis setelah data.
+      var titles = opts.noTitle ? [] : buildTitleLines(opts);
+      var off = titles.length;
+      writeTitleLines(ws, titles);
+
       rows.forEach(function (row, r) {
         for (var c3 = 0; c3 < colCount; c3++) {
           var v = row[c3];
-          var x = ws.getCell(r + 1, c3 + 1);
+          var x = ws.getCell(r + 1 + off, c3 + 1);
           x.border = BORDER;
 
           if (r === 0) {
@@ -910,8 +1067,10 @@
         }
       });
 
-      ws.views = [{ state: 'frozen', ySplit: 1 }];
-      ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: colCount } };
+      if (!opts.noTitle) { writeFooterLine(ws, rows.length + off + 1); }
+
+      ws.views = [{ state: 'frozen', ySplit: 1 + off }];
+      ws.autoFilter = { from: { row: 1 + off, column: 1 }, to: { row: 1 + off, column: colCount } };
       ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
 
       return wb.xlsx.writeBuffer().then(function (buffer) {

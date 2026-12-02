@@ -108,7 +108,8 @@ class LaporanAccountingBankHarianController extends Controller {
           SELECT a.Perkiraan, b.Keterangan 
           FROM dbposthutpiut a
           LEFT OUTER JOIN dbperkiraan b ON b.Perkiraan = a.Perkiraan
-          WHERE a.Kode = ? 
+          WHERE a.Kode = ?
+            AND ISNULL(b.IsAktif, 0) = 0  -- hanya bank berstatus Aktif (IsAktif 0/NULL = Aktif, sama seperti Master Perkiraan)
             AND a.Perkiraan IN (
                 SELECT Perkiraan 
                 FROM DBAKSESPERKIRAANR 
