@@ -4,11 +4,11 @@
 namespace App\Http\Controllers\Accounting;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use App\Models\NewMenu;
-use App\Models\NewAksesMenu;
-use App\Models\DBFLMENU;
-use App\Models\NewPeriode;
-use App\Models\NewUsers;
+use App\Model\NewMenu;
+use App\Model\NewAksesMenu;
+use App\Model\DBFLMENU;
+use App\Model\NewPeriode;
+use App\Model\NewUsers;
 use Illuminate\Support\Facades\DB;
 
 
@@ -114,8 +114,8 @@ Order by A.Nobukti
       $tglawal = $req->tglawal;
       $tglakhir = $req->tglakhir;
     } else {
-      $tglawal = \Carbon\Carbon::now()->year((int) $periode->tahun)->month((int) $periode->bulan)->startOfMonth()->format('Y-m-d');
-      $tglakhir = \Carbon\Carbon::now()->year((int) $periode->tahun)->month((int) $periode->bulan)->endOfMonth()->format('Y-m-d');
+      $tglawal = date('Y-m-01', mktime(0, 0, 0, (int) $periode->bulan, 1, (int) $periode->tahun));
+      $tglakhir = date('Y-m-t', mktime(0, 0, 0, (int) $periode->bulan, 1, (int) $periode->tahun));
     }
 
     $tempOutstanding = DB::connection("SML")->select("

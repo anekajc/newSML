@@ -10,7 +10,7 @@ use App\Models\NewAksesMenu;
 use App\Models\NewPeriode;
 use App\Models\NewUsers;
 use Illuminate\Support\Facades\DB;
-// use App\Models\VWPerkiraan;
+// use App\Model\VWPerkiraan;
 
 // use App\Http\Controllers\NewMenuController;
 
@@ -45,12 +45,65 @@ class MasterDaftarKaryawanController extends Controller
     return $listData;
   }
 
+  // Hanya Nama, NIK dan Alamat yang wajib. Kolom lain boleh kosong: Laravel mengubah string kosong
+  // menjadi NULL, jadi di sini diganti nilai kosong sesuai tipe kolom dbKaryawan --
+  // varchar => '', numeric (Tinggi/Berat) => 0, bit/tinyint/int (IsSales/Aktif/Produksi) => 0,
+  // tanggal (TglLahir/TglMasuk, nullable) => NULL. KodeGdg/KodeCost (NOT NULL) diisi '' oleh query.
+  private function nilaiKaryawan (Request $req) {
+    $teks = function ($k) use ($req) { return trim((string) $req->input($k, '')); };
+    $angka = function ($k) use ($req) { $v = trim((string) $req->input($k, '')); return is_numeric($v) ? $v + 0 : 0; };
+    $tanggal = function ($k) use ($req) { $v = trim((string) $req->input($k, '')); return $v === '' ? null : $v; };
+
+    return [
+      'NamaLengkap' => $teks('NamaLengkap'),
+      'Alamat' => $teks('Alamat'),
+      'HP' => $teks('HP'),
+      'KodePos' => $teks('KodePos'),
+      'Kelamin' => $teks('Kelamin'),
+      'KTP' => $teks('KTP'),
+      'TempatLahir' => $teks('TempatLahir'),
+      'Email' => $teks('Email'),
+      'TanggalLahir' => $tanggal('TanggalLahir'),
+      'Agama' => $teks('Agama'),
+      'PendidikanAkhir' => $teks('PendidikanAkhir'),
+      'Tinggi' => $angka('Tinggi'),
+      'Berat' => $angka('Berat'),
+      'TglMasuk' => $tanggal('TglMasuk'),
+      'NPWP' => $teks('NPWP'),
+      'Status' => $angka('Status'),
+      'Aktif' => $angka('Aktif'),
+      'Produksi' => $angka('Produksi'),
+      'Penagih' => $teks('Penagih'),
+    ];
+  }
+
+  private function cekWajibKaryawan ($nik, $nilai) {
+    if ($nik === '') { return 'NIK harus diisi'; }
+    if ($nilai['NamaLengkap'] === '') { return 'Nama Lengkap harus diisi'; }
+    if ($nilai['Alamat'] === '') { return 'Alamat harus diisi'; }
+    return '';
+  }
+
   public function spAdd (Request $req) {
-    $check = DB::connection('SML')->select('SELECT * FROM dbKaryawan where NIK = :Nik' , ['Nik' => $req->Nik]);
+    $nilai = $this->nilaiKaryawan($req);
+    $nik = trim((string) $req->Nik);
+    $pesan = $this->cekWajibKaryawan($nik, $nilai);
+    if ($pesan) {
+      return $pesan;
+    }
+    if (strlen($nik) > 20) {
+      return 'NIK maximal 20 angka.';
+    }
+
+    $check = DB::connection('SML')->select('SELECT * FROM dbKaryawan where NIK = :Nik' , ['Nik' => $nik]);
 
     if ($check) {
       return 'NIK sudah ada di database';
     }
+
+    // KeyNIK dari form; kalau tidak valid (mis. tabel masih kosong) dihitung ulang di server.
+    $keyNIK = is_numeric($req->keyNIK) ? (int) $req->keyNIK
+      : ((int) (DB::connection('SML')->select('select max(KeyNIK) as k from dbKaryawan')[0]->k ?? 0)) + 1;
     $listData = DB::connection('SML')->update("insert into dbKaryawan (
       KeyNIK,
       NIK,
@@ -98,28 +151,7 @@ class MasterDaftarKaryawanController extends Controller
     :Produksi,
     '', '',
     :Penagih)" ,
-  [
-    'keyNIK' => $req->keyNIK,
-    'Nik' => $req->Nik,
-    'NamaLengkap' => $req->NamaLengkap,
-    'Alamat' => $req->Alamat,
-    'HP' => $req->HP,
-    'KodePos' => $req->KodePos,
-    'Kelamin' => $req->Kelamin,
-    'KTP' => $req->KTP,
-    'TempatLahir' => $req->TempatLahir,
-    'Email' => $req->Email,
-    'TanggalLahir' => $req->TanggalLahir,
-    'Agama' => $req->Agama,
-    'PendidikanAkhir' => $req->PendidikanAkhir,
-    'Tinggi' => $req->Tinggi,
-    'Berat' => $req->Berat,
-    'TglMasuk' => $req->TglMasuk,
-    'NPWP' => $req->NPWP,
-    'Status' => $req->Status,
-    'Aktif' => $req->Aktif,
-    'Produksi' => $req->Produksi,
-    'Penagih' => $req->Penagih]);
+  array_merge(['keyNIK' => $keyNIK, 'Nik' => $nik], $nilai));
     return 1;
 
   }
@@ -149,7 +181,14 @@ class MasterDaftarKaryawanController extends Controller
   }
 
   public function spEdit (Request $req) {
-    $edit = DB::connection('SML')->update('update dbKaryawan set
+    $nilai = $this->nilaiKaryawan($req);
+    $nik = trim((string) $req->Nik);
+    $pesan = $this->cekWajibKaryawan($nik, $nilai);
+    if ($pesan) {
+      return $pesan;
+    }
+
+    DB::connection('SML')->update('update dbKaryawan set
 
     Nama = :NamaLengkap,
     AlamatKTP = :Alamat,
@@ -172,29 +211,11 @@ class MasterDaftarKaryawanController extends Controller
     Penagih = :Penagih
 
     where NIK = :Nik' ,
-    [
-      'Nik' => $req->Nik,
-      'NamaLengkap' => $req->NamaLengkap,
-      'Alamat' => $req->Alamat,
-      'HP' => $req->HP,
-      'KodePos' => $req->KodePos,
-      'Kelamin' => $req->Kelamin,
-      'KTP' => $req->KTP,
-      'TempatLahir' => $req->TempatLahir,
-      'Email' => $req->Email,
-      'TanggalLahir' => $req->TanggalLahir,
-      'Agama' => $req->Agama,
-      'PendidikanAkhir' => $req->PendidikanAkhir,
-      'Tinggi' => $req->Tinggi,
-      'Berat' => $req->Berat,
-      'TglMasuk' => $req->TglMasuk,
-      'NPWP' => $req->NPWP,
-      'Status' => $req->Status,
-      'Aktif' => $req->Aktif,
-      'Produksi' => $req->Produksi,
-      'Penagih' => $req->Penagih]);
+    array_merge(['Nik' => $nik], $nilai));
 
-    return $edit;
+    // update() mengembalikan jumlah baris yang berubah: 0 kalau tidak ada yang diubah. Itu bukan
+    // kegagalan, jadi dibuat 1 supaya form tidak menampilkan "0" sebagai pesan peringatan.
+    return 1;
   }
 
   public function spDetail (Request $req) {

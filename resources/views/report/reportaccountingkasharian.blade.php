@@ -14,6 +14,10 @@
      the .tb table width & styling. Give its cells the same padding + light row
      separator as data rows (override the base .tb td border:0 rule). */
   #kasSummary td { padding: 9px 14px !important; border-bottom: 1px solid #F1F5F9 !important; }
+
+  /* Kolom Uraian: teks selalu sebaris (tidak turun), dan width:1% membuat kolom menyusut
+     pas selebar isi uraian terpanjang -- sisa lebar tabel dibagi ke kolom lain. */
+  #mainTable td.col-uraian { white-space: nowrap; width: 1%; }
 </style>
 
 @section('header2')
@@ -434,6 +438,7 @@
         const key = c[0], type = c[3];
         if (type === 'date') return '<td>' + format_date(r[key]) + '</td>';
         if (type === 'float' || type === 'int') return '<td class="num">' + format_number(currencyNormalizer(r[key]), c[5]) + '</td>';
+        if (key === 'keterangan') return '<td class="col-uraian">' + nullToEmpty(r[key]) + '</td>';
         return '<td>' + nullToEmpty(r[key]) + '</td>';
       }).join('') + '</tr>';
 
@@ -566,9 +571,11 @@
         <td style="font-weight: bold;">Saldo Kasir</td>
         <td style="text-align:right;">${f(saldoKasir)}</td>
         <td style=""></td>
+        <!-- Kontrol disembunyikan (permintaan user). Buka komen ini untuk menampilkan lagi.
         <td colspan="2" style="text-align: center; font-weight: bold;">Kontrol</td>
         <td style="text-align:right;">${f(kontrol)}</td>
         <td style="text-align:right;">${f(kontrol)}</td>
+        -->
       </tr>
       <tr>
         <td style="font-weight: bold;">Beda Kas</td>

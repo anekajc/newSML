@@ -486,9 +486,9 @@
               <div class="po-toolbar">
                 <div class="po-filter-wrap">
                   <label>Periode</label>
-                  <input type="date" onchange="onChangePeriodeGiro()" class="po-filter-inp" id="input_tanggalawal" value="{!! \Carbon\Carbon::now()->month((int) $periode->bulan)->startOfMonth()->format('Y-m-d') !!}">
+                  <input type="date" onchange="onChangePeriodeGiro()" class="po-filter-inp" id="input_tanggalawal" value="{!! date('Y-m-01', mktime(0, 0, 0, (int) $periode->bulan, 1, (int) $periode->tahun)) !!}">
                   <span class="po-filter-sep">s/d</span>
-                  <input type="date" onchange="onChangePeriodeGiro()" class="po-filter-inp" id="input_tanggalakhir" value="{!! \Carbon\Carbon::now()->month((int) $periode->bulan)->endOfMonth()->format('Y-m-d') !!}">
+                  <input type="date" onchange="onChangePeriodeGiro()" class="po-filter-inp" id="input_tanggalakhir" value="{!! date('Y-m-t', mktime(0, 0, 0, (int) $periode->bulan, 1, (int) $periode->tahun)) !!}">
                 </div>
                 <input type="search" id="giroSearch1" class="po-search-inp" placeholder="Cari data">
                 <div class="po-len-wrap"><label for="giroLen1">Tampilkan</label>

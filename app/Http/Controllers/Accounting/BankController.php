@@ -10,6 +10,7 @@ use App\Model\DBFLMENU;
 use App\Model\NewPeriode;
 use App\Model\NewUsers;
 use Illuminate\Support\Facades\DB;
+use App\Services\OtorisasiService;
 use Illuminate\Support\Facades\Log;
 
 class BankController extends Controller
@@ -72,7 +73,7 @@ Order by A.Nobukti
     $menul0 = app('App\Http\Controllers\NewMenuController')->getMenuL0(5);
 
     $date1 = date('Y-m-01', mktime(0, 0, 0, $periode->bulan, 1, $periode->tahun));
-    $date2 = date('Y-m-d');
+    $date2 = date('Y-m-t', mktime(0, 0, 0, $periode->bulan, 1, $periode->tahun));
 
     $tempOutstanding = $this->fetchList($date1, $date2);
 
@@ -279,7 +280,7 @@ Order by A.Nobukti
     $date2 = $req->input('date2');
     if (!$date1 || !$date2) {
         $date1 = date('Y-m-01', mktime(0, 0, 0, $periode->bulan, 1, $periode->tahun));
-        $date2 = date('Y-m-d');
+        $date2 = date('Y-m-t', mktime(0, 0, 0, $periode->bulan, 1, $periode->tahun));
     }
 
     return ["tempOutstanding" => $this->fetchList($date1, $date2)];
@@ -514,7 +515,7 @@ where b.Perkiraan = :lawan
                           Case when D.IsOtorisasi4=1 then 1 else 0 end+
                                             Case when D.IsOtorisasi5=1 then 1 else 0 end=D.MaxOL then 0
                                           else 1
-                                     end As Bit)=0   and E.nobukti is null
+                                     end As Bit)=0   --and E.nobukti is null
                             group by D.Nobukti,A.KODECUSTSUPP,C.NAMACUSTSUPP,E.nobukti
                           ,D.Valas,X.kl" , ["tipe" => $req->tipe , "valas" => $req->valas ]);
     return $listData;
@@ -565,7 +566,7 @@ where b.Perkiraan = :lawan
                           Case when D.IsOtorisasi4=1 then 1 else 0 end+
                                             Case when D.IsOtorisasi5=1 then 1 else 0 end=D.MaxOL then 0
                                           else 1
-                                     end As Bit)=0   and E.nobukti is not null
+                                     end As Bit)=0   --and E.nobukti is not null
                             group by D.Nobukti,A.KODECUSTSUPP,C.NAMACUSTSUPP,E.nobukti
                           ,D.Valas,X.kl             " , ["valas" => $req->valas ]);
     return $listData;
@@ -591,7 +592,7 @@ where b.Perkiraan = :lawan
                           Case when D.IsOtorisasi4=1 then 1 else 0 end+
                                             Case when D.IsOtorisasi5=1 then 1 else 0 end=D.MaxOL then 0
                                           else 1
-                                     end As Bit)=0   and E.nobukti is null
+                                     end As Bit)=0   -- and E.nobukti is null
                             group by D.Nobukti,A.KODECUSTSUPP,C.NAMACUSTSUPP,E.nobukti
                           ,D.Valas,X.kl" , ["valas" => $req->valas ]);
     return $listData;
@@ -979,12 +980,22 @@ WHERE KODESUPP= :custsupp and IDuser= :username", ["custsupp" => $req->custsupp 
 
 
 
-  public function spOtorisasi (Request $req) {
-    $tanggal = date('Y-m-d H:i:s');
-    $res = DB::connection('SML')->update("update dbtrans set isOtorisasi1 = 1, maxol = 1 , OtoUser1= :username , TglOto1 = :tanggal where nobukti = :nobukti", ["username" => \Auth::user()->username , "tanggal" => $tanggal , "nobukti" => $req->nobukti]);
+  // Sebelumnya tanpa cek hak di server - kini wajib DBFLMENUWEB.IsOtorisasi1 untuk menu 'bank'.
+  // UPDATE-nya pindah ke App\Otorisasi\BankOtorisasi supaya sama dengan yang dipakai halaman
+  // approve mobile (/otorisasi/{id}). Pola yang sama dengan KasController::spOtorisasi.
+  public function spOtorisasi (Request $req, OtorisasiService $oto) {
+    $username = \Auth::user()->username;
+    if (!$oto->canApprove($username, 'bank')) {
+      return response('Anda tidak berhak otorisasi Bank', 403);
+    }
+    $res = $oto->handler('bank')->approve($req->nobukti, $username);
+    $oto->closePending('bank', $req->nobukti, $username);
     return $res;
   }
-  public function spBatalOtorisasi (Request $req) {
+  public function spBatalOtorisasi (Request $req, OtorisasiService $oto) {
+    if (!$oto->canApprove(\Auth::user()->username, 'bank')) {
+      return response('Anda tidak berhak batal otorisasi Bank', 403);
+    }
     $tanggal = date('Y-m-d H:i:s');
     $res = DB::connection('SML')->update("update dbtrans set isOtorisasi1 = 0, maxol = -1 , OtoUser1= '' , TglOto1 = NULL where nobukti = :nobukti", [ "nobukti" => $req->nobukti]);
     app('App\Http\Controllers\GlobalController')->LoggingData('btloto', 'BANK', $req->nobukti, $req->pket, 0, 'dbtrans');
@@ -1080,7 +1091,7 @@ WHERE KODESUPP= :custsupp and IDuser= :username", ["custsupp" => $req->custsupp 
           $req->notitipan ? $req->notitipan : '',
           $req->uruttitipan,
           $req->keterangandetail ? $req->keterangandetail : '', // 50
-          $req->pSKB,
+          0, // untuk input pskb biar parameternya sama jumlahnya
 
         ]);
       // }

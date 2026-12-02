@@ -297,7 +297,7 @@ class NewSetPemakaiController extends Controller
          // itu mereset pembatalan jadi 0. Sekarang nilai lamanya (dari daftar akses) dikirim balik.
          !empty($data['PEMBATALAN']) ? 1 : 0
         ];
-      DB::connection('SML')->update('exec SP_FlmenuWeb1 ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?',$values);
+      DB::connection('SML')->update('exec SP_FlmenuWebN ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?',$values);
     // }
 
     return 1;

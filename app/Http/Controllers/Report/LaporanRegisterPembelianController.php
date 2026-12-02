@@ -40,13 +40,15 @@ class LaporanRegisterPembelianController extends Controller {
     $PPN = $req->query('inputPPN');
     $DetOrRekap = $req->query('inputDetOrRekap');
 
-    if ($DetOrRekap == '0') {
-      $values = [$SReport, $Ordr, $tgl1, $tgl2, $isiList, $NeedOto, $IDuser, $Tipe, $tipebayar, $Pjasa, $PPN];
-      $res = DB::connection('SML')->select('exec Sp_reportBeliAccDet ?,?,?,?,?,?,?,?,?,?,?', $values);
-  } else if ($DetOrRekap == '1'){
+    // Rekap hanya jika diminta eksplisit ('1'); nilai lain (kosong / "NaN" / tidak dikirim)
+    // jatuh ke Detail supaya $res selalu terdefinisi.
+    if ($DetOrRekap === '1') {
       $values = [$Ordr, $tgl1, $tgl2, $NeedOto, $tipebayar, $Pjasa];
       $res = DB::connection('SML')->select('exec Sp_reportBeliAccRek ?,?,?,?,?,?', $values);
-  }
+    } else {
+      $values = [$SReport, $Ordr, $tgl1, $tgl2, $isiList, $NeedOto, $IDuser, $Tipe, $tipebayar, $Pjasa, $PPN];
+      $res = DB::connection('SML')->select('exec Sp_reportBeliAccDet ?,?,?,?,?,?,?,?,?,?,?', $values);
+    }
     return $res;
   }
 
