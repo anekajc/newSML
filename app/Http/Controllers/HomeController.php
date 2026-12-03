@@ -217,11 +217,7 @@ class HomeController extends Controller
 
 public function getMenuReport($headermenu = 1)
 {
-    $rows = DB::connection('SML')->table('dbmenureportweb')
-        ->orderBy('KODEMENU')
-        ->get();
-
-    return response()->json($this->buildReportTree($rows, null, 0));
+    return response()->json($this->buildReportTree($this->getReportRowsForUser(), null, 0));
 }
 
 // Same tree as getMenuReport(), minus the HTTP JSON wrapper -- for
@@ -229,11 +225,41 @@ public function getMenuReport($headermenu = 1)
 // array/recursion result directly instead of an endpoint response.
 public function getReportMenuTreeArray()
 {
+    return $this->buildReportTree($this->getReportRowsForUser(), null, 0);
+}
+
+// Baris dbmenureportweb yang boleh dilihat user yang login: menu report (punya href)
+// hanya tampil kalau user punya Access = 1 di DBFLMENUREPORTWEB (diisi lewat
+// Berkas > Set Pemakai > Akses Report) -- aturan yang sama dengan cekAkses() saat
+// halaman report dibuka. Folder/kategori (tanpa href) hanya tampil kalau masih punya
+// minimal satu menu turunan yang boleh diakses, supaya tidak ada kartu/logo kosong.
+private function getReportRowsForUser()
+{
     $rows = DB::connection('SML')->table('dbmenureportweb')
         ->orderBy('KODEMENU')
         ->get();
 
-    return $this->buildReportTree($rows, null, 0);
+    if (!\Auth::check()) {
+        return collect();
+    }
+
+    $allowed = collect(DB::connection('SML')->select(
+        'select L1 from DBFLMENUREPORTWEB where UserID = ? and Access = 1',
+        [\Auth::user()->username]
+    ))->pluck('L1')->map(fn ($k) => trim($k))->flip();
+
+    $isLeaf = fn ($row) => trim((string) $row->href) !== '' && trim((string) $row->href) !== '#';
+
+    $allowedLeaves = $rows->filter(fn ($row) => $isLeaf($row) && $allowed->has(trim($row->KODEMENU)));
+
+    return $rows->filter(function ($row) use ($isLeaf, $allowed, $allowedLeaves) {
+        if ($isLeaf($row) && $allowed->has(trim($row->KODEMENU))) {
+            return true;
+        }
+        // Folder (atau menu tanpa akses) tetap disimpan hanya bila ada turunan yang boleh diakses.
+        return $allowedLeaves->contains(fn ($leaf) =>
+            $leaf->KODEMENU !== $row->KODEMENU && str_starts_with($leaf->KODEMENU, $row->KODEMENU));
+    })->values();
 }
 
 private function buildReportTree($rows, $parentKode, $depth)

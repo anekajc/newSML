@@ -907,7 +907,8 @@
   }
 
   // 2D array (row 0 = header) -> sheet model
-  function rowsToSheet(rows, colCount, decs) {
+  function rowsToSheet(rows, colCount, decs, boldRows) {
+    boldRows = boldRows || {};
     var sheet = { extra: [], head: [], body: [] };
     var head = [];
     for (var c = 0; c < colCount; c++) {
@@ -919,10 +920,11 @@
       var out = [];
       for (var c2 = 0; c2 < colCount; c2++) {
         var v = rows[r][c2];
+        var bold = !!boldRows[r];
         if (isNum(v)) {
-          out.push({ t: formatNumberId(v, decs[c2]), cs: 1, rs: 1, a: 'right', b: false, bg: null });
+          out.push({ t: formatNumberId(v, decs[c2]), cs: 1, rs: 1, a: 'right', b: bold, bg: null });
         } else {
-          out.push({ t: textOf(v), cs: 1, rs: 1, a: 'left', b: false, bg: null });
+          out.push({ t: textOf(v), cs: 1, rs: 1, a: 'left', b: bold, bg: null });
         }
       }
       sheet.body.push(out);
@@ -992,9 +994,14 @@
     rows.forEach(function (row) { if (row.length > colCount) { colCount = row.length; } });
     var decs = columnDecimals(rows, colCount);
 
+    // opts.boldRows: indeks baris (di `rows`, header = 0) yang dicetak tebal, mis. baris
+    // subtotal/grand total. Opsional -- tanpa opsi ini hasilnya sama seperti sebelumnya.
+    var boldRows = {};
+    (opts.boldRows || []).forEach(function (i) { boldRows[i] = true; });
+
     if (!isXlsx) {
       withBusy(function () {
-        return printSheet(rowsToSheet(rows, colCount, decs), opts);
+        return printSheet(rowsToSheet(rows, colCount, decs, boldRows), opts);
       });
       return;
     }
@@ -1056,12 +1063,12 @@
           } else if (isNum(v)) {
             x.value = v;
             x.numFmt = fmts[c3];
-            x.font = FONT_PLAIN;
+            x.font = boldRows[r] ? FONT_BOLD : FONT_PLAIN;
             x.alignment = ALIGN_NUM;
           } else {
             var t = textOf(v);
             x.value = t;               // plain string: never a formula
-            x.font = FONT_PLAIN;
+            x.font = boldRows[r] ? FONT_BOLD : FONT_PLAIN;
             x.alignment = (t.indexOf('\n') >= 0 || t.length > MAX_COL_WIDTH) ? ALIGN_WRAP : ALIGN_TEXT;
           }
         }
