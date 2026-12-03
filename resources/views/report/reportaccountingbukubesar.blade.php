@@ -651,25 +651,51 @@
             exportDelimited(fmt);
         }
 
+        // "2026-11-30 00:00:00.000" -> "30-11-2026" (tanggal-bulan-tahun, tanpa jam) untuk export.
+        function tglExport(v) {
+            const s = String(v == null ? '' : v).trim();
+            const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            return m ? m[3] + '-' + m[2] + '-' + m[1] : s;
+        }
+
         function exportDelimited(fmt) {
             const out = [
                 ['Perkiraan', 'Nama', 'Tanggal', 'No. Bukti', 'Keterangan', 'Lawan', 'Debet', 'Kredit', 'Saldo']
             ];
+            const boldRows = [];   // indeks baris total (dicetak tebal)
+            let grandDebet = 0, grandKredit = 0;
+
+            // Dikelompokkan per COA (buildGroups) + baris "Total <COA>" setelah transaksi tiap COA:
+            // jumlah Debet & Kredit COA itu dan Saldo = saldo akhir (saldo berjalan terakhir).
             buildGroups(lastRows).forEach(g => {
-                let running = 0;
+                let running = 0, subDebet = 0, subKredit = 0;
                 g.rows.forEach(r => {
                     running += num(r.saldoakhir);
                     if (isOpening(r)) {
                         out.push([g.acc, g.nama, '', 'SALDO AWAL', 'Saldo Awal', '', '', '', running]);
                     } else {
-                        out.push([g.acc, g.nama, r.tanggal || '', r.nobukti || '', r.keterangan || '', r
+                        subDebet += num(r.debet);
+                        subKredit += num(r.kredit);
+                        out.push([g.acc, g.nama, tglExport(r.tanggal), r.nobukti || '', r.keterangan || '', r
                             .lawan || '', num(r.debet), num(r.kredit), running
                         ]);
                     }
                 });
+                grandDebet += subDebet;
+                grandKredit += subKredit;
+                boldRows.push(out.length);
+                out.push(['Total ' + g.acc, g.nama, '', '', '', '', subDebet, subKredit, running]);
             });
 
-            ReportExport.fromRows(out, fmt, { customName: 'BukuBesar_' + ($("#inputDate1").val() || '') + '_sd_' + ($("#inputDate2").val() || '') });
+            if (out.length > 1) {
+                boldRows.push(out.length);
+                out.push(['TOTAL KESELURUHAN', '', '', '', '', '', grandDebet, grandKredit, '']);
+            }
+
+            ReportExport.fromRows(out, fmt, {
+                customName: 'BukuBesar_' + ($("#inputDate1").val() || '') + '_sd_' + ($("#inputDate2").val() || ''),
+                boldRows: boldRows
+            });
             if (fmt !== 'Print') showToast('📄', 'Data diekspor sebagai ' + fmt);
         }
 
